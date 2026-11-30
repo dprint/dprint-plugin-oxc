@@ -15,6 +15,7 @@ crate-type = ["lib", "cdylib"]
 opt-level = 3
 debug = false
 lto = true
+codegen-units = 1
 debug-assertions = false
 overflow-checks = false
 panic = "abort"
