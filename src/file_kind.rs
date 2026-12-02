@@ -34,7 +34,8 @@ impl FileKind {
   pub fn from_path(path: &Path) -> Option<FileKind> {
     // dprint matches file names and extensions case insensitively, so the
     // file is classified that way too in order to format every matched file
-    let file_name = path.file_name().and_then(|f| f.to_str())?.to_ascii_lowercase();
+    let original_file_name = path.file_name().and_then(|f| f.to_str())?;
+    let file_name = original_file_name.to_ascii_lowercase();
     let file_name = file_name.as_str();
     let path = Path::new(file_name);
 
@@ -97,8 +98,9 @@ impl FileKind {
       return Some(FileKind::Markdown);
     }
     let variant = match extension {
-      // Angular templates share the extension
-      Some("html") if file_name.ends_with(".component.html") => HtmlishVariant::Angular,
+      // Angular templates share the extension. This only picks the variant of a file
+      // that's formatted either way, so it's case sensitive like oxfmt's check
+      Some("html") if original_file_name.ends_with(".component.html") => HtmlishVariant::Angular,
       Some("html" | "hta" | "htm" | "inc") => HtmlishVariant::Html,
       Some("xhtml" | "xht") => HtmlishVariant::Xhtml,
       Some("vue") => HtmlishVariant::Vue,
@@ -412,6 +414,8 @@ mod test {
     assert_eq!(kind("pipfile"), Some(FileKind::Toml));
     assert_eq!(kind("README.MD"), Some(FileKind::Markdown));
     assert_eq!(kind("contents.LR"), Some(FileKind::Markdown));
+    assert_eq!(kind("App.Component.html"), Some(FileKind::Html(HtmlishVariant::Html)));
+    assert_eq!(kind("app.component.HTML"), Some(FileKind::Html(HtmlishVariant::Html)));
     assert_eq!(kind("CARGO.LOCK"), None);
   }
 

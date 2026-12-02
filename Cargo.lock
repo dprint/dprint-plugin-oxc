@@ -173,7 +173,6 @@ version = "0.52.1"
 dependencies = [
  "dprint-core",
  "dprint-development",
- "oxc-toml",
  "oxc_allocator",
  "oxc_diagnostics",
  "oxc_formatter",

@@ -8,7 +8,7 @@ import { aiFixOxcUpdate } from "./ai_fix.ts";
 
 // the dependencies that are not in the oxc repo, but that oxfmt formats with. These
 // are not covered by the tag, so use the same versions as oxc's workspace Cargo.toml.
-const CRATES_IO_DEPENDENCIES = ["oxc-toml", "sort-package-json"];
+const CRATES_IO_DEPENDENCIES = ["sort-package-json"];
 
 const rootDirPath = $.path(import.meta.dirname!).parentOrThrow();
 const cargoToml = new CargoToml(rootDirPath.join("Cargo.toml"));

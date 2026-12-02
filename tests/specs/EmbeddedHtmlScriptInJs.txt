@@ -1,0 +1,10 @@
+-- file.js --
+== script text/html in an html template with placeholders ==
+const page = html`<div><script type="text/html"><p class="${cls}">a</p><${Tag}>b</${Tag}></script></div>`;
+[expect]
+const page = html`<div>
+  <script type="text/html">
+    <p class="${cls}">a</p>
+    <${Tag}>b</${Tag}>
+  </script>
+</div>`;
