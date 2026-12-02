@@ -18,6 +18,5 @@ name = "test"
 version = "1.0.0"
 keywords = ["a", "b"]
 
-
 [dependencies]
 serde = { version = "1", features = ["derive"] }

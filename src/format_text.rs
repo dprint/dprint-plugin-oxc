@@ -144,7 +144,10 @@ fn format_html(input_text: &str, variant: HtmlishVariant, config: &Configuration
 }
 
 fn format_toml(input_text: &str, config: &Configuration) -> Result<String, FormatError> {
-  oxc_formatter_toml::format(input_text, build_toml_options(config)).map_err(|e| to_format_error(e, input_text))
+  let allocator = Allocator::default();
+  let formatted = oxc_formatter_toml::format(&allocator, input_text, build_toml_options(config))
+    .map_err(|e| to_format_error(e, input_text))?;
+  Ok(formatted.print().map_err(|e| e.to_string())?.into_code())
 }
 
 fn to_format_error(diagnostic: OxcDiagnostic, text: &str) -> FormatError {

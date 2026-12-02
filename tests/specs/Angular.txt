@@ -1,0 +1,13 @@
+-- app.component.html --
+== angular template ==
+<div *ngIf="items.length>0" [class.active]="isActive" (click)="toggle($event)"><span *ngFor="let item of items;trackBy:trackById">{{item.name|uppercase}}</span></div>
+@if(user.isLoggedIn){<p>Welcome {{user.name}}</p>}@else{<p>Please log in</p>}
+[expect]
+<div *ngIf="items.length > 0" [class.active]="isActive" (click)="toggle($event)">
+  <span *ngFor="let item of items; trackBy: trackById">{{ item.name | uppercase }}</span>
+</div>
+@if (user.isLoggedIn) {
+  <p>Welcome {{ user.name }}</p>
+} @else {
+  <p>Please log in</p>
+}

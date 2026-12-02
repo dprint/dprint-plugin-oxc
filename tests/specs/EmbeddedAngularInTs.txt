@@ -1,0 +1,23 @@
+-- app.component.ts --
+== angular component template ==
+import { Component } from "@angular/core";
+
+@Component({
+  selector: "app-root",
+  template: `<div *ngIf="show"><span>{{title|uppercase}}</span></div>`,
+})
+export class AppComponent {
+  title = "app";
+  show = true;
+}
+[expect]
+import { Component } from "@angular/core";
+
+@Component({
+  selector: "app-root",
+  template: `<div *ngIf="show"><span>{{ title | uppercase }}</span></div>`,
+})
+export class AppComponent {
+  title = "app";
+  show = true;
+}

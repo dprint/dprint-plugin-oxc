@@ -29,6 +29,8 @@ use oxc_formatter_htmlish::CssInHtmlStyleAttribute;
 use oxc_formatter_htmlish::HtmlishEmbeddedIn;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
+use oxc_formatter_htmlish::JsInAngularPiece;
+use oxc_formatter_htmlish::JsInAngularTemplate;
 use oxc_formatter_htmlish::JsInHtmlEventHandler;
 use oxc_formatter_htmlish::JsInVueTemplate;
 use oxc_formatter_json::JsonFormatOptions;
@@ -125,22 +127,32 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           },
         ))
       }
-      "html" | "vue" => {
-        let embedded_in = request
-          .parent_context_as::<HtmlInJsTemplate>()
-          .map(|context| HtmlishEmbeddedIn {
+      "html" | "vue" | "angular-html" | "angular" => {
+        let embedded_in = if let Some(context) = request.parent_context_as::<HtmlInJsTemplate>() {
+          // a JS template literal's HTML (`html` tag, Angular's `@Component` template)
+          Some(HtmlishEmbeddedIn {
             indent_multiple_roots: context.indent_multiple_roots,
             placeholder: Some(context.placeholder),
           })
-          .or_else(|| (request.parent_context_as::<HtmlInJsdocFence>().is_none()).then(HtmlishEmbeddedIn::default));
+        } else if let Some(&context) = request.parent_context_as::<HtmlishEmbeddedIn>() {
+          // a `<script type="text/html">` body in one: its parent's placeholders, its own layout
+          Some(HtmlishEmbeddedIn {
+            indent_multiple_roots: false,
+            ..context
+          })
+        } else if request.parent_context_as::<HtmlInJsdocFence>().is_some() {
+          None
+        } else {
+          Some(HtmlishEmbeddedIn::default())
+        };
         to_response(oxc_formatter_htmlish::format_to_ir(
           session,
           text,
           HtmlishFormatOptions {
-            variant: if request.language == "vue" {
-              HtmlishVariant::Vue
-            } else {
-              HtmlishVariant::Html
+            variant: match request.language {
+              "vue" => HtmlishVariant::Vue,
+              "angular-html" | "angular" => HtmlishVariant::Angular,
+              _ => HtmlishVariant::Html,
             },
             ..options.html.clone()
           },
@@ -204,8 +216,11 @@ fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
     layout,
     tailwind_classes: false,
     ends_at_double_brace: false,
+    ends_before_brace: false,
     reads_as_statements: false,
     in_parens: false,
+    host_suffix: 0,
+    closes_paren: false,
   };
   if let Some(&part) = request.parent_context_as::<JsInVueTemplate>() {
     let root = match part {
@@ -247,6 +262,33 @@ fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
         ..JsEmbeddedIn::default()
       },
     );
+  }
+  if let Some(&JsInAngularPiece { part, closes_paren }) = request.parent_context_as::<JsInAngularPiece>() {
+    let root = match part {
+      JsInAngularTemplate::Interpolation { before_brace }
+      | JsInAngularTemplate::ValueInterpolation { before_brace } => ExpressionRoot {
+        ends_at_double_brace: true,
+        ends_before_brace: before_brace,
+        ..expression(ExpressionLayout::Bare)
+      },
+      JsInAngularTemplate::Binding { tailwind_classes, .. } => ExpressionRoot {
+        tailwind_classes,
+        host_suffix: part.suffix_len(),
+        ..expression(ExpressionLayout::Hug { literals: true })
+      },
+      JsInAngularTemplate::AttributePiece { tailwind_classes } => ExpressionRoot {
+        tailwind_classes,
+        ..expression(ExpressionLayout::Bare)
+      },
+      JsInAngularTemplate::BlockPiece => expression(ExpressionLayout::Bare),
+    };
+    let embedded_in = JsEmbeddedIn {
+      in_html_attribute: part.in_html_attribute(),
+      // Angular compiles its own reading of the code, so nothing is inlined
+      inlines_code: false,
+      template_expressions_only: true,
+    };
+    return (JsRoot::Expression(ExpressionRoot { closes_paren, ..root }), embedded_in);
   }
   if request.parent_context_as::<JsInHtmlEventHandler>().is_some() {
     let root = in_attribute(ProgramSemicolons::LoneExpressionOmitted);

@@ -96,18 +96,15 @@ impl FileKind {
     if contains(MARKDOWN_FILE_NAMES, file_name) || has_extension(MARKDOWN_EXTENSIONS) {
       return Some(FileKind::Markdown);
     }
-    if !file_name.ends_with(".component.html") {
-      let variant = match extension {
-        Some("html" | "hta" | "htm" | "inc") => Some(HtmlishVariant::Html),
-        Some("xhtml" | "xht") => Some(HtmlishVariant::Xhtml),
-        Some("vue") => Some(HtmlishVariant::Vue),
-        _ => None,
-      };
-      if let Some(variant) = variant {
-        return Some(FileKind::Html(variant));
-      }
-    }
-    None
+    let variant = match extension {
+      // Angular templates share the extension
+      Some("html") if file_name.ends_with(".component.html") => HtmlishVariant::Angular,
+      Some("html" | "hta" | "htm" | "inc") => HtmlishVariant::Html,
+      Some("xhtml" | "xht") => HtmlishVariant::Xhtml,
+      Some("vue") => HtmlishVariant::Vue,
+      _ => return None,
+    };
+    Some(FileKind::Html(variant))
   }
 
   /// Gets the language whose `<language>.enabled` configuration decides
@@ -354,7 +351,7 @@ const MARKDOWN_EXTENSIONS: &[&str] = &[
   "md", "livemd", "markdown", "mdown", "mdwn", "mkd", "mkdn", "mkdown", "ronn", "scd", "workbook",
 ];
 
-const MARKDOWN_FILE_NAMES: &[&str] = &["contents.lr", "README"];
+const MARKDOWN_FILE_NAMES: &[&str] = &["contents.lr"];
 
 #[cfg(test)]
 mod test {
@@ -393,7 +390,11 @@ mod test {
         Some(FileKind::Html(HtmlishVariant::Xhtml))
       );
     }
-    assert_eq!(kind("app.component.html"), None);
+    assert_eq!(
+      kind("app.component.html"),
+      Some(FileKind::Html(HtmlishVariant::Angular))
+    );
+    assert_eq!(kind("README"), None);
     assert_eq!(kind("App.vue"), Some(FileKind::Html(HtmlishVariant::Vue)));
     assert_eq!(kind("file.txt"), None);
   }
@@ -410,7 +411,7 @@ mod test {
     assert_eq!(kind("citation.CFF"), Some(FileKind::Yaml));
     assert_eq!(kind("pipfile"), Some(FileKind::Toml));
     assert_eq!(kind("README.MD"), Some(FileKind::Markdown));
-    assert_eq!(kind("readme"), Some(FileKind::Markdown));
+    assert_eq!(kind("contents.LR"), Some(FileKind::Markdown));
     assert_eq!(kind("CARGO.LOCK"), None);
   }
 
@@ -437,7 +438,7 @@ mod test {
   fn markdown_is_matched() {
     let config = Configuration::default();
     assert!(file_extensions(&config).contains(&"md".to_string()));
-    assert!(file_names(&config).contains(&"README".to_string()));
+    assert!(file_names(&config).contains(&"contents.lr".to_string()));
     assert!(file_extensions(&config).contains(&"json".to_string()));
   }
 
@@ -457,7 +458,7 @@ mod test {
       assert!(extensions.contains(&ext.to_string()), "{ext}");
     }
     let names = file_names(&config);
-    assert!(!names.contains(&"README".to_string()));
+    assert!(!names.contains(&"contents.lr".to_string()));
     assert!(names.contains(&"Pipfile".to_string()));
   }
 

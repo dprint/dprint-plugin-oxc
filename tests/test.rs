@@ -73,7 +73,7 @@ fn should_not_format_unknown_or_excluded_files() {
   let config = Configuration::default();
   for file_name in [
     "file.txt",
-    "app.component.html",
+    "README",
     "package-lock.json",
     "pnpm-lock.yaml",
     "Cargo.lock",
@@ -107,7 +107,8 @@ fn should_not_format_disabled_languages() {
     ("file.html", "<div>  text </div>"),
     ("file.vue", "<template>  text </template>"),
     ("file.md", "#   Title\n"),
-    ("README", "#   Title\n"),
+    ("contents.lr", "#   Title\n"),
+    ("app.component.html", "<div>  text </div>"),
     ("file.ts", "a"),
     ("file.tsx", "a"),
     ("file.jsonc", "[1,2]"),
