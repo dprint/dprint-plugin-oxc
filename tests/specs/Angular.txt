@@ -11,3 +11,71 @@
 } @else {
   <p>Please log in</p>
 }
+
+== control flow blocks and let ==
+@let total=price*quantity;
+@for(item of items;track item.id){<li>{{item.name}}</li>}@empty{<li>None</li>}
+@defer(on timer(1s)){<large-cmp/>}@placeholder{<p>Loading</p>}
+[expect]
+@let total = price * quantity;
+@for (item of items; track item.id) {
+  <li>{{ item.name }}</li>
+} @empty {
+  <li>None</li>
+}
+@defer (on timer(1s)) {
+  <large-cmp />
+} @placeholder {
+  <p>Loading</p>
+}
+
+== binding with an alias ==
+<div *ngIf="{first:firstName,last:lastName} as name">{{name.first}}</div>
+[expect]
+<div *ngIf="{ first: firstName, last: lastName } as name">{{ name.first }}</div>
+
+== binding with an alias that breaks ==
+<div *ngIf="{firstName:user.firstName,lastName:user.lastName,emailAddress:user.emailAddress,phone:user.phone} as person">{{person.firstName}}</div>
+[expect]
+<div
+  *ngIf="{
+    firstName: user.firstName,
+    lastName: user.lastName,
+    emailAddress: user.emailAddress,
+    phone: user.phone,
+  } as person"
+>
+  {{ person.firstName }}
+</div>
+
+== conditional before a pipe ==
+<p>{{(isActive?activeLabelForTheCurrentlySelectedItem:inactiveLabelForTheCurrentlySelectedItem)|translate}}</p>
+[expect]
+<p>
+  {{
+    (isActive ? activeLabelForTheCurrentlySelectedItem : inactiveLabelForTheCurrentlySelectedItem)
+      | translate
+  }}
+</p>
+
+== conditional that breaks before a pipe ==
+<p>{{(isActiveAndSelected?activeLabelForTheCurrentlySelectedItem:inactiveLabelForTheCurrentlySelectedItem)|translate}}</p>
+[expect]
+<p>
+  {{
+    (isActiveAndSelected
+      ? activeLabelForTheCurrentlySelectedItem
+      : inactiveLabelForTheCurrentlySelectedItem
+    ) | translate
+  }}
+</p>
+
+== object holding a pipe in an interpolation ==
+<p>{{ {label:(name|uppercase)}|json }}</p>
+[expect]
+<p>{{ { label: (name | uppercase) } | json }}</p>
+
+== attribute interpolation ==
+<img title="Hello {{user.firstName+' '+user.lastName}}" [src]="user.avatarUrl">
+[expect]
+<img title="Hello {{ user.firstName + ' ' + user.lastName }}" [src]="user.avatarUrl" />

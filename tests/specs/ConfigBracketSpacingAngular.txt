@@ -1,0 +1,6 @@
+-- app.component.html --
+~~ {"bracketSpacing": false} ~~
+== should keep an object before a closing brace from printing a double brace ==
+<p>{{ {a:(b|p:{c:1})} }}</p>
+[expect]
+<p>{{ {a: (b | p: ({c: 1}))} }}</p>

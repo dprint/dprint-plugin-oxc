@@ -1,0 +1,20 @@
+-- file.ts --
+~~ {"jsdoc": true} ~~
+== should leave angular code fences in jsdoc as-is like oxfmt ==
+/**
+ * Example:
+ *
+ * ```angular
+ * <p *ngIf="show">{{title|uppercase}}</p>
+ * ```
+ */
+function test() {}
+[expect]
+/**
+ * Example:
+ *
+ * ```angular
+ * <p *ngIf="show">{{title|uppercase}}</p>
+ * ```
+ */
+function test() {}

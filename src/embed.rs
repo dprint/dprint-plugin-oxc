@@ -401,3 +401,77 @@ fn format_fence(
     })
     .ok_or_else(|| format!("No formatter for '{language}'."))
 }
+
+#[cfg(test)]
+mod test {
+  use super::*;
+
+  /// Every language that oxfmt formats natively when it's embedded is formatted
+  /// (a dropped language would be left as-is and fail here).
+  #[test]
+  fn every_native_language_dispatches() {
+    let allocator = Allocator::default();
+    let session = FormatSession::with_services(
+      &allocator,
+      InputKind::PhysicalFile,
+      SessionServices {
+        dispatcher: Some(build_dispatcher(&Configuration::default())),
+        ..Default::default()
+      },
+    );
+
+    for language in [
+      "js",
+      "javascript",
+      "jsx",
+      "mjs",
+      "cjs",
+      "ts",
+      "typescript",
+      "angular-ts",
+      "mts",
+      "cts",
+      "tsx",
+      "graphql",
+      "gql",
+      "css",
+      "postcss",
+      "scss",
+      "less",
+      "yaml",
+      "yml",
+      "json",
+      "jsonc",
+      "json5",
+      "markdown",
+      "md",
+      "toml",
+      "html",
+      "vue",
+      "angular-html",
+      "angular",
+    ] {
+      let text = match language {
+        "graphql" | "gql" => "{ a }",
+        "css" | "postcss" | "scss" | "less" => "a { color: red }",
+        "yaml" | "yml" => "a: 1",
+        "json" | "jsonc" | "json5" => "{ \"a\": 1 }",
+        "markdown" | "md" => "#  a",
+        "html" => "<p>  a  </p>",
+        "vue" => "<template><p>{{ a }}</p></template>",
+        "angular-html" | "angular" => "<p>{{ a }}</p>",
+        _ => "a  =  1",
+      };
+      let response = session.dispatch(DispatchRequest {
+        language,
+        text,
+        input_kind: InputKind::Fragment,
+        parent_context: None,
+      });
+      assert!(
+        matches!(response, Ok(DispatchResponse::Formatted(_))),
+        "language '{language}' was not formatted"
+      );
+    }
+  }
+}

@@ -1,0 +1,23 @@
+-- file.md --
+!! angular code block in markdown !!
+# Title
+
+```angular
+<p *ngIf="show">{{title|uppercase}}</p>
+```
+
+```angular-html
+@if(show){<p>{{title}}</p>}
+```
+[expect]
+# Title
+
+```angular
+<p *ngIf="show">{{ title | uppercase }}</p>
+```
+
+```angular-html
+@if (show) {
+  <p>{{ title }}</p>
+}
+```
