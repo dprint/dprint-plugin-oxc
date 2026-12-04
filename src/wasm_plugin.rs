@@ -68,7 +68,7 @@ impl SyncPluginHandler<Configuration> for OxcPluginHandler {
       return Ok(None); // not implemented
     }
 
-    let text = String::from_utf8_lossy(&request.file_bytes);
+    let text = String::from_utf8(request.file_bytes)?;
     let maybe_text = super::format_text(request.file_path, &text, request.config)?;
     Ok(maybe_text.map(|t| t.into_bytes()))
   }
