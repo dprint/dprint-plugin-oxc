@@ -51,7 +51,8 @@ impl SyncPluginHandler<Configuration> for OxcPluginHandler {
         version
       ),
       update_url: Some("https://plugins.dprint.dev/dprint/dprint-plugin-oxc/latest.json".to_string()),
-      supports_range_formatting: Some(false),
+      supports_range_formatting: false,
+      skip_stable_format: false,
     }
   }
 
