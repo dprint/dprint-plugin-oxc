@@ -14,6 +14,7 @@ use dprint_core::plugins::PluginResolveConfigurationResult;
 use dprint_core::plugins::SyncFormatRequest;
 use dprint_core::plugins::SyncHostFormatRequest;
 use dprint_core::plugins::SyncPluginHandler;
+use dprint_core::plugins::decode_file_bytes;
 
 struct OxcPluginHandler;
 
@@ -51,7 +52,8 @@ impl SyncPluginHandler<Configuration> for OxcPluginHandler {
         version
       ),
       update_url: Some("https://plugins.dprint.dev/dprint/dprint-plugin-oxc/latest.json".to_string()),
-      supports_range_formatting: Some(false),
+      supports_range_formatting: false,
+      skip_stable_format: false,
     }
   }
 
@@ -68,9 +70,10 @@ impl SyncPluginHandler<Configuration> for OxcPluginHandler {
       return Ok(None); // not implemented
     }
 
-    let text = String::from_utf8(request.file_bytes)?;
+    // the BOM isn't part of the text, so it's only added back once by the encoding
+    let (text, encoding) = decode_file_bytes(request.file_bytes)?;
     let maybe_text = super::format_text(request.file_path, &text, request.config)?;
-    Ok(maybe_text.map(|t| t.into_bytes()))
+    Ok(maybe_text.map(|t| encoding.encode(t)))
   }
 }
 
