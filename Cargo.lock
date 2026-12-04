@@ -169,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "dprint-plugin-oxc"
-version = "0.53.0"
+version = "0.53.1"
 dependencies = [
  "dprint-core",
  "dprint-development",
