@@ -6,7 +6,6 @@ use dprint_core::configuration::GlobalConfiguration;
 use dprint_core::generate_plugin_code;
 use dprint_core::plugins::CheckConfigUpdatesMessage;
 use dprint_core::plugins::ConfigChange;
-use dprint_core::plugins::FileEncoding;
 use dprint_core::plugins::FileMatchingInfo;
 use dprint_core::plugins::FormatError;
 use dprint_core::plugins::FormatResult;
@@ -15,7 +14,7 @@ use dprint_core::plugins::PluginResolveConfigurationResult;
 use dprint_core::plugins::SyncFormatRequest;
 use dprint_core::plugins::SyncHostFormatRequest;
 use dprint_core::plugins::SyncPluginHandler;
-use dprint_core::plugins::decode_file_bytes;
+use dprint_core::plugins::format_file_bytes_as_text;
 
 struct OxcPluginHandler;
 
@@ -71,15 +70,9 @@ impl SyncPluginHandler<Configuration> for OxcPluginHandler {
       return Ok(None); // not implemented
     }
 
-    // the BOM isn't part of the text, so it's only added back once by the encoding
-    let (text, encoding) = decode_file_bytes(request.file_bytes)?;
-    let maybe_text = super::format_text(request.file_path, &text, request.config)?;
-    if encoding == FileEncoding::Utf8Bom {
-      // formatting removes a UTF-8 byte order mark, so the file changes even when the text is
-      // already formatted
-      return Ok(Some(FileEncoding::Utf8.encode(maybe_text.unwrap_or(text))));
-    }
-    Ok(maybe_text.map(|t| encoding.encode(t)))
+    format_file_bytes_as_text(request.file_bytes, None, |text, _| {
+      Ok(super::format_text(request.file_path, &text, request.config)?)
+    })
   }
 }
 
