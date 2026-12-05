@@ -145,9 +145,9 @@ checksum = "56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8"
 
 [[package]]
 name = "dprint-core"
-version = "0.80.5"
+version = "0.80.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6cebe3c3c998eb0380405312b2513907af1569304a6dcd311461518663f47f9"
+checksum = "ad51ede08d157cd2e03f3dd1dd9d41ed1b272377fceada32a9e3f66e99762856"
 dependencies = [
  "indexmap",
  "serde",
