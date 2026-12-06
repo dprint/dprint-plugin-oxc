@@ -174,6 +174,30 @@ fn should_use_line_ending() {
 }
 
 #[test]
+fn should_use_auto_line_ending() {
+  let global_config = GlobalConfiguration {
+    new_line_kind: Some(NewLineKind::Auto),
+    ..Default::default()
+  };
+  let global_auto = resolve_config(ConfigKeyMap::new(), &global_config).config;
+  let plugin_auto = resolve(serde_json::json!({ "lineEnding": "auto" })).config;
+  for config in [&global_auto, &plugin_auto] {
+    for (file_name, text, expected) in [
+      ("file.ts", "a\r\nb\r\n", Some("a;\r\nb;\r\n")),
+      ("file.ts", "a\nb\n", Some("a;\nb;\n")),
+      ("file.ts", "a;\r\nb;\r\n", None),
+      ("file.json", "[\r\n1,\r\n2]\r\n", Some("[1, 2]\r\n")),
+      ("file.css", "a{b:c}\r\n", Some("a {\r\n  b: c;\r\n}\r\n")),
+      ("file.md", "a\r\n\r\nb\r\n", None),
+      ("file.yaml", "a:   1\r\n", Some("a: 1\r\n")),
+    ] {
+      let result = format_text(&PathBuf::from(file_name), text, config).unwrap();
+      assert_eq!(result.as_deref(), expected, "{file_name}: {text:?}");
+    }
+  }
+}
+
+#[test]
 fn should_resolve_toggle_options() {
   let result = resolve(serde_json::json!({
     "sortImports": true,

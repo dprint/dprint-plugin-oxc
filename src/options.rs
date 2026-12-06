@@ -50,6 +50,8 @@ pub fn build_core_options(config: &Configuration) -> CoreFormatOptions {
       crate::configuration::LineEnding::Lf => LineEnding::Lf,
       crate::configuration::LineEnding::Cr => LineEnding::Cr,
       crate::configuration::LineEnding::Crlf => LineEnding::Crlf,
+      // this is resolved for each file in `format_text`, so it's only here when there's no file
+      crate::configuration::LineEnding::Auto => LineEnding::Lf,
     };
   }
 

@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use dprint_core::configuration::NewLineKind;
+use dprint_core::configuration::resolve_new_line_kind;
 use oxc_allocator::Allocator;
 use oxc_diagnostics::OxcDiagnostic;
 use oxc_formatter_core::FormatSession;
@@ -11,6 +13,7 @@ use oxc_formatter_json::JsonVariant;
 use oxc_span::SourceType;
 
 use crate::configuration::Configuration;
+use crate::configuration::LineEnding;
 use crate::embed::build_session_services;
 use crate::file_kind::FileKind;
 use crate::options::build_css_options;
@@ -41,6 +44,8 @@ pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -
     });
   }
 
+  let config = resolve_auto_line_ending(input_text, config);
+  let config = config.as_ref();
   let mut output = match file_kind {
     FileKind::Js(source_type) => format_js(input_text, source_type, config)?,
     FileKind::Json(variant) => format_json(input_text, variant, config)?,
@@ -68,6 +73,21 @@ pub fn format_text(file_path: &Path, input_text: &str, config: &Configuration) -
   } else {
     Ok(Some(output))
   }
+}
+
+/// Resolves an `auto` line ending to the one used by the last line in the file.
+fn resolve_auto_line_ending<'a>(input_text: &str, config: &'a Configuration) -> Cow<'a, Configuration> {
+  if config.line_ending != Some(LineEnding::Auto) {
+    return Cow::Borrowed(config);
+  }
+  let line_ending = match resolve_new_line_kind(input_text, NewLineKind::Auto) {
+    "\r\n" => LineEnding::Crlf,
+    _ => LineEnding::Lf,
+  };
+  Cow::Owned(Configuration {
+    line_ending: Some(line_ending),
+    ..config.clone()
+  })
 }
 
 fn format_js(input_text: &str, source_type: SourceType, config: &Configuration) -> Result<String, FormatError> {
