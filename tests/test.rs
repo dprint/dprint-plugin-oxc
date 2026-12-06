@@ -297,6 +297,38 @@ fn should_have_diagnostics_for_invalid_config() {
 }
 
 #[test]
+fn should_have_diagnostics_for_invalid_custom_groups() {
+  let result = resolve(serde_json::json!({
+    "sortImports": {
+      "customGroups": [
+        "react",
+        { "groupName": "react", "elementNamePattern": ["react"], "modifiers": ["value", "values", 1] },
+        { "groupName": "types", "elementNamePattern": ["@types/*"], "selector": "nope", "modifiers": "type", "unknown": true },
+      ],
+      "groups": ["react", "types", "unknown"],
+    },
+  }));
+  assert_eq!(
+    result
+      .diagnostics
+      .iter()
+      .map(|d| d.property_name.as_str())
+      .collect::<Vec<_>>(),
+    vec![
+      "sortImports.customGroups.0",
+      "sortImports.customGroups.1.modifiers.1",
+      "sortImports.customGroups.1.modifiers.2",
+      "sortImports.customGroups.2.selector",
+      "sortImports.customGroups.2.modifiers",
+      "sortImports.customGroups.2.unknown",
+    ]
+  );
+  let custom_groups = result.config.experimental_sort_imports.unwrap().custom_groups;
+  assert_eq!(custom_groups.len(), 2);
+  assert_eq!(custom_groups[0].modifiers.len(), 1);
+}
+
+#[test]
 fn should_resolve_aliases() {
   // a null value is the same as the option not being set
   let result = resolve(serde_json::json!({
