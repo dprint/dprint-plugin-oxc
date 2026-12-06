@@ -24,7 +24,7 @@ panic = "abort"
 wasm = ["serde_json", "dprint-core/wasm"]
 
 [dependencies]
-dprint-core = { version = "0.80.7", default-features = false }
+dprint-core = { version = "0.80.8", default-features = false }
 oxc_allocator = { git = "https://github.com/oxc-project/oxc", tag = "crates_v0.161.0" }
 oxc_diagnostics = { git = "https://github.com/oxc-project/oxc", tag = "crates_v0.161.0" }
 oxc_formatter = { git = "https://github.com/oxc-project/oxc", tag = "crates_v0.161.0" }
@@ -42,7 +42,7 @@ serde_json = { version = "1.0", optional = true }
 sort-package-json = "1.0.0"
 
 [dev-dependencies]
-dprint-development = "0.12.1"
+dprint-development = "0.12.2"
 pretty_assertions = "1.4.0"
 serde_json = { version = "1.0" }
 
