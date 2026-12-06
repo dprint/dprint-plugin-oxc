@@ -236,36 +236,8 @@ fn resolve_sort_imports_options(
     .map(|arr| {
       arr
         .into_iter()
-        .filter_map(|v| {
-          let mut obj = v.into_object()?;
-          let group_name = obj
-            .shift_remove("groupName")
-            .and_then(|v| v.into_string())
-            .unwrap_or_default();
-          let element_name_pattern = obj
-            .shift_remove("elementNamePattern")
-            .and_then(|v| v.into_array())
-            .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
-            .unwrap_or_default();
-          let selector = get_nullable_value(&mut obj, "selector", &mut inner_diagnostics);
-          let modifiers = obj
-            .shift_remove("modifiers")
-            .and_then(|v| v.into_array())
-            .map(|arr| {
-              arr
-                .into_iter()
-                .filter_map(|v| v.into_string())
-                .filter_map(|value| value.parse::<ImportModifier>().ok())
-                .collect()
-            })
-            .unwrap_or_default();
-          Some(CustomGroupDefinition {
-            group_name,
-            element_name_pattern,
-            selector,
-            modifiers,
-          })
-        })
+        .enumerate()
+        .filter_map(|(index, value)| resolve_custom_group(value, &property_name, index, &mut inner_diagnostics))
         .collect::<Vec<_>>()
     })
     .unwrap_or_default();
@@ -430,6 +402,82 @@ fn resolve_sort_imports_groups(
   }
 
   (groups, newline_boundary_overrides)
+}
+
+/// Resolves an item of `customGroups`, reporting the parts of it that aren't valid.
+fn resolve_custom_group(
+  value: ConfigKeyValue,
+  property_name: &str,
+  index: usize,
+  diagnostics: &mut Vec<ConfigurationDiagnostic>,
+) -> Option<CustomGroupDefinition> {
+  let ConfigKeyValue::Object(mut obj) = value else {
+    diagnostics.push(ConfigurationDiagnostic {
+      property_name: format!("{property_name}.customGroups.{index}"),
+      message: "Expected an object.".to_string(),
+    });
+    return None;
+  };
+
+  let group_name = obj
+    .shift_remove("groupName")
+    .and_then(|v| v.into_string())
+    .unwrap_or_default();
+  let element_name_pattern = obj
+    .shift_remove("elementNamePattern")
+    .and_then(|v| v.into_array())
+    .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
+    .unwrap_or_default();
+
+  let mut item_diagnostics = Vec::new();
+  let selector = get_nullable_value(&mut obj, "selector", &mut item_diagnostics);
+  let modifiers = match obj.shift_remove("modifiers") {
+    Some(ConfigKeyValue::Array(values)) => values
+      .into_iter()
+      .enumerate()
+      .filter_map(|(modifier_index, value)| {
+        let result = match value {
+          ConfigKeyValue::String(value) => value.parse::<ImportModifier>().map_err(|err| err.to_string()),
+          _ => Err("Expected a string.".to_string()),
+        };
+        match result {
+          Ok(modifier) => Some(modifier),
+          Err(message) => {
+            item_diagnostics.push(ConfigurationDiagnostic {
+              property_name: format!("modifiers.{modifier_index}"),
+              message,
+            });
+            None
+          }
+        }
+      })
+      .collect(),
+    Some(ConfigKeyValue::Null) | None => Vec::new(),
+    Some(_) => {
+      item_diagnostics.push(ConfigurationDiagnostic {
+        property_name: "modifiers".to_string(),
+        message: "Expected an array.".to_string(),
+      });
+      Vec::new()
+    }
+  };
+  for (key, _) in obj {
+    item_diagnostics.push(ConfigurationDiagnostic {
+      property_name: key,
+      message: "Unknown property".to_string(),
+    });
+  }
+  diagnostics.extend(item_diagnostics.into_iter().map(|diagnostic| ConfigurationDiagnostic {
+    property_name: format!("{property_name}.customGroups.{index}.{}", diagnostic.property_name),
+    message: diagnostic.message,
+  }));
+
+  Some(CustomGroupDefinition {
+    group_name,
+    element_name_pattern,
+    selector,
+    modifiers,
+  })
 }
 
 /// Takes an option that is either a boolean toggle or an object of options, returning
