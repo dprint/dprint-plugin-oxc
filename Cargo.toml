@@ -6,7 +6,7 @@ edition = "2024"
 keywords = ["formatting", "formatter", "oxc"]
 license = "MIT"
 repository = "https://github.com/dprint/dprint-plugin-oxc"
-description = "JavaScript, TypeScript, JSON, CSS, GraphQL, YAML, Markdown, and TOML formatter for dprint via Oxc."
+description = "JavaScript, TypeScript, JSON, JSONC, JSON5, CSS, SCSS, Less, GraphQL, YAML, Markdown, TOML, HTML, and Vue formatter for dprint via Oxc."
 
 [lib]
 crate-type = ["lib", "cdylib"]
