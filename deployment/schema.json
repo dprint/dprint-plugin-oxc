@@ -118,6 +118,9 @@
       }, {
         "const": "cr",
         "description": "Carriage return."
+      }, {
+        "const": "auto",
+        "description": "Uses the line ending of the last line in each file."
       }]
     },
     "indentWidth": {
