@@ -447,3 +447,99 @@ fn is_single_quote(config: &Configuration) -> Option<bool> {
     .quote_style
     .map(|quote_style| quote_style == crate::configuration::QuoteStyle::Single)
 }
+
+#[cfg(test)]
+mod test {
+  use dprint_core::configuration::ConfigKeyMap;
+  use dprint_core::configuration::GlobalConfiguration;
+  use oxc_formatter_css::CssVariant;
+  use oxc_formatter_htmlish::HtmlishVariant;
+  use oxc_formatter_json::JsonVariant;
+  use pretty_assertions::assert_eq;
+  use serde_json::json;
+
+  use super::*;
+  use crate::configuration::EmbeddedLanguageFormatting;
+  use crate::configuration::Language;
+  use crate::configuration::resolve_config;
+
+  /// Checks that setting each option to its default in `deployment/schema.json` formats
+  /// the same as not setting it, which catches the schema drifting from oxc's defaults.
+  #[test]
+  fn should_have_schema_defaults_matching_resolved_config() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!("../deployment/schema.json")).unwrap();
+    let default_options = effective_options(json!({}));
+    for (key, property) in schema["properties"].as_object().unwrap() {
+      let property = match property["$ref"].as_str() {
+        Some(path) => &schema["definitions"][path.trim_start_matches("#/definitions/")],
+        None => property,
+      };
+      if let Some(default) = property.get("default") {
+        assert_eq!(
+          effective_options(json!({ key: default })),
+          default_options,
+          "default of {key}"
+        );
+      }
+
+      // the defaults of an option that's an object of options are compared to it being enabled
+      let objects = property["oneOf"].as_array().into_iter().flatten().chain([property]);
+      for object in objects {
+        for (name, nested) in object["properties"].as_object().into_iter().flatten() {
+          if let Some(default) = nested.get("default") {
+            assert_eq!(
+              effective_options(json!({ key: { name: default } })),
+              effective_options(json!({ key: true })),
+              "default of {key}.{name}"
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /// Gets everything a configuration changes about formatting, the way `format_text` reads it.
+  fn effective_options(config: serde_json::Value) -> String {
+    let config: ConfigKeyMap = serde_json::from_value(config).unwrap();
+    let result = resolve_config(config, &GlobalConfiguration::default());
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    let config = result.config;
+    let oxc_options = (
+      build_js_options(&config),
+      build_json_options(&config, JsonVariant::Json),
+      build_css_options(&config, CssVariant::Css),
+      build_graphql_options(&config),
+      build_yaml_options(&config),
+      build_markdown_options(&config),
+      build_toml_options(&config),
+      build_html_options(&config, HtmlishVariant::Html),
+    );
+    let languages = [
+      Language::JavaScript,
+      Language::TypeScript,
+      Language::Json,
+      Language::Jsonc,
+      Language::Json5,
+      Language::Graphql,
+      Language::Css,
+      Language::Scss,
+      Language::Less,
+      Language::Yaml,
+      Language::Markdown,
+      Language::Toml,
+      Language::Html,
+      Language::Vue,
+    ]
+    .map(|language| (language, config.is_language_enabled(language)));
+    let plugin_options = (
+      config.insert_final_newline != Some(false),
+      config.embedded_language_formatting == Some(EmbeddedLanguageFormatting::Off),
+      match &config.sort_package_json {
+        Some(options) => (options.enabled, options.sort_scripts),
+        None => (true, false),
+      },
+      serde_json::to_string(&config.experimental_tailwindcss).unwrap(),
+    );
+    format!("{oxc_options:#?}\n{languages:?}\n{plugin_options:?}")
+  }
+}
