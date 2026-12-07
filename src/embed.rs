@@ -10,8 +10,10 @@ use oxc_formatter::JsRoot;
 use oxc_formatter::MarkdownInJsTemplate;
 use oxc_formatter::ProgramLayout;
 use oxc_formatter::ProgramSemicolons;
+use oxc_formatter::SourceType;
 use oxc_formatter_core::DispatchRequest;
 use oxc_formatter_core::DispatchResponse;
+use oxc_formatter_core::EmbeddedError;
 use oxc_formatter_core::EmbeddedIr;
 use oxc_formatter_core::FormatDispatcher;
 use oxc_formatter_core::FormatOptions;
@@ -29,7 +31,6 @@ use oxc_formatter_htmlish::CssInHtmlStyleAttribute;
 use oxc_formatter_htmlish::HtmlishEmbeddedIn;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
-use oxc_formatter_htmlish::JsInAngularPiece;
 use oxc_formatter_htmlish::JsInAngularTemplate;
 use oxc_formatter_htmlish::JsInHtmlEventHandler;
 use oxc_formatter_htmlish::JsInVueTemplate;
@@ -39,7 +40,6 @@ use oxc_formatter_markdown::MarkdownFormatOptions;
 use oxc_formatter_markdown::XxxInMarkdownCodeBlock;
 use oxc_formatter_toml::TomlFormatOptions;
 use oxc_formatter_yaml::YamlFormatOptions;
-use oxc_span::SourceType;
 
 use crate::configuration::Configuration;
 use crate::configuration::EmbeddedLanguageFormatting;
@@ -60,33 +60,33 @@ use crate::options::build_yaml_options;
 /// This mirrors the services of oxfmt's pure Rust build (see `apps/oxfmt/src/core/embed`
 /// in the oxc repo), so there is no Tailwind sorter because oxc only has one in JS.
 pub fn build_session_services(config: &Configuration) -> SessionServices {
-  if config.embedded_language_formatting == Some(EmbeddedLanguageFormatting::Off) {
-    return SessionServices::default();
-  }
+  let embedded_languages_off = config.embedded_language_formatting == Some(EmbeddedLanguageFormatting::Off);
 
   let dispatcher = build_dispatcher(config);
-  let string_embedder: StringEmbedder = {
+  let string_embedder = (!embedded_languages_off).then(|| {
     let dispatcher = dispatcher.clone();
     let printer_options = build_core_options(config).as_print_options();
-    Arc::new(move |language: &str, code: &str, print_width: usize| {
+    let embedder: StringEmbedder = Arc::new(move |language: &str, code: &str, print_width: usize| {
       format_fence(language, code, print_width, &dispatcher, printer_options.clone())
-    })
-  };
+    });
+    embedder
+  });
 
   SessionServices {
     dispatcher: Some(dispatcher),
-    string_embedder: Some(string_embedder),
+    string_embedder,
     tailwind_sorter: None,
+    embedded_languages_off,
   }
 }
 
 fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
   let options = EmbeddedOptions::new(config);
-  Arc::new(move |session: &FormatSession<'_>, request: DispatchRequest<'_>| {
+  into_dispatcher(move |session, request| {
     let text = request.text;
     let (js_root, js_embedded_in) = js_root_of(&request);
     Ok(match request.language {
-      "javascript" => to_response(oxc_formatter::format_to_ir(
+      "javascript" => to_js_response(oxc_formatter::format_to_ir(
         session,
         text,
         SourceType::from_extension("js").expect("js is a supported source type"),
@@ -94,7 +94,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
         js_root,
         js_embedded_in,
       )),
-      "typescript" | "angular-ts" => to_response(oxc_formatter::format_to_ir(
+      "typescript" | "angular-ts" => to_js_response(oxc_formatter::format_to_ir(
         session,
         text,
         SourceType::from_extension("ts").expect("ts is a supported source type"),
@@ -119,7 +119,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           text,
           CssFormatOptions { variant, ..options.css },
           if is_css_in_js {
-            Some(CssEmbeddedIn::CssInJsTemplate)
+            Some(CssEmbeddedIn::CssInJsTemplate(CssInJsTemplate::PLACEHOLDER))
           } else {
             request
               .parent_context_as::<CssInHtmlStyleAttribute>()
@@ -132,7 +132,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           // a JS template literal's HTML (`html` tag, Angular's `@Component` template)
           Some(HtmlishEmbeddedIn {
             indent_multiple_roots: context.indent_multiple_roots,
-            placeholder: Some(context.placeholder),
+            placeholder: Some(HtmlInJsTemplate::PLACEHOLDER),
           })
         } else if let Some(&context) = request.parent_context_as::<HtmlishEmbeddedIn>() {
           // a `<script type="text/html">` body in one: its parent's placeholders, its own layout
@@ -192,7 +192,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
         ))
       }
       language => match SourceType::from_extension(language) {
-        Ok(source_type) => to_response(oxc_formatter::format_to_ir(
+        Ok(source_type) => to_js_response(oxc_formatter::format_to_ir(
           session,
           text,
           source_type,
@@ -207,7 +207,18 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
   })
 }
 
-fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
+// ties the request text and response to the session arena
+fn into_dispatcher<F>(dispatch: F) -> FormatDispatcher
+where
+  F: for<'a, 'r> Fn(&FormatSession<'a>, DispatchRequest<'a, 'r>) -> Result<DispatchResponse<'a>, String>
+    + Send
+    + Sync
+    + 'static,
+{
+  Arc::new(dispatch)
+}
+
+fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
   let in_attribute = |semicolons| JsRoot::Program {
     semicolons,
     layout: ProgramLayout::Indented,
@@ -216,11 +227,9 @@ fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
     layout,
     tailwind_classes: false,
     ends_at_double_brace: false,
-    ends_before_brace: false,
     reads_as_statements: false,
     in_parens: false,
     host_suffix: 0,
-    closes_paren: false,
   };
   if let Some(&part) = request.parent_context_as::<JsInVueTemplate>() {
     let root = match part {
@@ -263,12 +272,10 @@ fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
       },
     );
   }
-  if let Some(&JsInAngularPiece { part, closes_paren }) = request.parent_context_as::<JsInAngularPiece>() {
+  if let Some(&part) = request.parent_context_as::<JsInAngularTemplate>() {
     let root = match part {
-      JsInAngularTemplate::Interpolation { before_brace }
-      | JsInAngularTemplate::ValueInterpolation { before_brace } => ExpressionRoot {
+      JsInAngularTemplate::Interpolation | JsInAngularTemplate::ValueInterpolation => ExpressionRoot {
         ends_at_double_brace: true,
-        ends_before_brace: before_brace,
         ..expression(ExpressionLayout::Bare)
       },
       JsInAngularTemplate::Binding { tailwind_classes, .. } => ExpressionRoot {
@@ -287,8 +294,9 @@ fn js_root_of(request: &DispatchRequest<'_>) -> (JsRoot, JsEmbeddedIn) {
       // Angular compiles its own reading of the code, so nothing is inlined
       inlines_code: false,
       template_expressions_only: true,
+      pipes: true,
     };
-    return (JsRoot::Expression(ExpressionRoot { closes_paren, ..root }), embedded_in);
+    return (JsRoot::Expression(root), embedded_in);
   }
   if request.parent_context_as::<JsInHtmlEventHandler>().is_some() {
     let root = in_attribute(ProgramSemicolons::LoneExpressionOmitted);
@@ -361,6 +369,14 @@ fn to_response<'a, E>(result: Result<EmbeddedIr<'a>, E>) -> DispatchResponse<'a>
   }
 }
 
+fn to_js_response(result: Result<EmbeddedIr<'_>, EmbeddedError>) -> DispatchResponse<'_> {
+  match result {
+    Ok(embedded) => DispatchResponse::Formatted(embedded),
+    Err(EmbeddedError::Syntax(error)) => DispatchResponse::SyntaxError(error),
+    Err(EmbeddedError::Unformattable(_)) => DispatchResponse::PreserveOriginal,
+  }
+}
+
 // marks a standalone HTML document in a JSDoc fence
 struct HtmlInJsdocFence;
 
@@ -391,6 +407,7 @@ fn format_fence(
         text: code,
         input_kind: InputKind::Fragment,
         parent_context: Some(&HtmlInJsdocFence),
+        host_language: false,
       },
       printer_options,
     )?
@@ -467,6 +484,7 @@ mod test {
         text,
         input_kind: InputKind::Fragment,
         parent_context: None,
+        host_language: false,
       });
       assert!(
         matches!(response, Ok(DispatchResponse::Formatted(_))),

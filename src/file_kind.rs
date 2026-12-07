@@ -1,9 +1,9 @@
 use std::path::Path;
 
+use oxc_formatter::SourceType;
 use oxc_formatter_css::CssVariant;
 use oxc_formatter_htmlish::HtmlishVariant;
 use oxc_formatter_json::JsonVariant;
-use oxc_span::SourceType;
 
 use crate::configuration::Configuration;
 use crate::configuration::Language;
@@ -39,10 +39,6 @@ impl FileKind {
     let file_name = file_name.as_str();
     let path = Path::new(file_name);
 
-    if let Ok(source_type) = SourceType::from_path(path) {
-      return Some(FileKind::Js(source_type));
-    }
-
     // machine generated files that should never be reformatted
     if contains(EXCLUDE_FILE_NAMES, file_name) {
       return None;
@@ -51,6 +47,9 @@ impl FileKind {
     let extension = path.extension().and_then(|ext| ext.to_str());
     let has_extension = |extensions: &[&str]| extension.is_some_and(|ext| contains(extensions, ext));
 
+    if has_extension(TS_EXTENSIONS) || has_extension(JS_EXTENSIONS) {
+      return SourceType::from_path(path).ok().map(FileKind::Js);
+    }
     if is_extra_js_file(file_name, extension) {
       return Some(FileKind::Js(SourceType::default()));
     }
@@ -232,7 +231,7 @@ const EXCLUDE_FILE_NAMES: &[&str] = &[
   "uv.lock",
 ];
 
-// these two are the extensions understood by `SourceType::from_path`
+// standard JS/TS extensions supported by oxfmt
 const TS_EXTENSIONS: &[&str] = &["ts", "tsx", "cts", "mts"];
 const JS_EXTENSIONS: &[&str] = &["js", "jsx", "cjs", "mjs"];
 

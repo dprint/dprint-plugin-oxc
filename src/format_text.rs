@@ -5,12 +5,13 @@ use dprint_core::configuration::NewLineKind;
 use dprint_core::configuration::resolve_new_line_kind;
 use oxc_allocator::Allocator;
 use oxc_diagnostics::OxcDiagnostic;
+use oxc_formatter::Source;
+use oxc_formatter::SourceType;
 use oxc_formatter_core::FormatSession;
 use oxc_formatter_core::InputKind;
 use oxc_formatter_css::CssVariant;
 use oxc_formatter_htmlish::HtmlishVariant;
 use oxc_formatter_json::JsonVariant;
-use oxc_span::SourceType;
 
 use crate::configuration::Configuration;
 use crate::configuration::LineEnding;
@@ -93,7 +94,9 @@ fn resolve_auto_line_ending<'a>(input_text: &str, config: &'a Configuration) -> 
 fn format_js(input_text: &str, source_type: SourceType, config: &Configuration) -> Result<String, FormatError> {
   let allocator = Allocator::default();
   let session = FormatSession::with_services(&allocator, InputKind::PhysicalFile, build_session_services(config));
-  let formatted = oxc_formatter::format_with_session(&session, input_text, source_type, build_js_options(config))
+  let source = Source::from_str(input_text, source_type, &allocator);
+  let formatted = oxc_formatter::format_with_session(&session, source, build_js_options(config))
+    .result
     .map_err(|e| to_format_error(e, input_text))?;
   Ok(formatted.print().map_err(|e| e.to_string())?.into_code())
 }
