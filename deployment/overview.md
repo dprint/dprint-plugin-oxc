@@ -12,7 +12,7 @@ Wrapper plugin that formats files via [Oxc](https://oxc.rs). It formats the lang
 
 Code embedded in these files is also formatted (ex. CSS or GraphQL in a JavaScript template literal, or code blocks in Markdown).
 
-## Install and Setup
+## Install and setup
 
 In your project's directory with a dprint.json file, run:
 
@@ -22,7 +22,7 @@ dprint add oxc
 
 This will update your config file to have an entry for the plugin. Then optionally specify a `"oxc"` property to add configuration:
 
-```json
+```jsonc
 {
   "oxc": {
     // oxc's config goes here
@@ -58,7 +58,7 @@ A disabled language's files are no longer matched by this plugin, so dprint form
 
 This plugin formats many kinds of files, so it may match the same files as another plugin in your config file. The order of the `"plugins"` array defines the precedence, so list a plugin before this one to have it format the files they both match:
 
-```json
+```jsonc
 {
   "plugins": [
     // formats .json files instead of the Oxc plugin
