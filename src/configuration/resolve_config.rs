@@ -130,13 +130,10 @@ fn resolve_sort_package_json_options(
       sort_scripts: false,
     }),
     ConfigKeyValue::Object(mut obj) => {
-      let sort_scripts = get_nullable_value(&mut obj, "sortScripts", diagnostics).unwrap_or(false);
-      for (key, _) in obj {
-        diagnostics.push(ConfigurationDiagnostic {
-          property_name: format!("{property_name}.{key}"),
-          message: "Unknown property".to_string(),
-        });
-      }
+      let mut inner_diagnostics = Vec::new();
+      let sort_scripts = get_nullable_value(&mut obj, "sortScripts", &mut inner_diagnostics).unwrap_or(false);
+      push_unknown_properties(obj, &mut inner_diagnostics);
+      diagnostics.extend(with_parent(&property_name, inner_diagnostics));
       Some(SortPackageJsonOptions {
         enabled: true,
         sort_scripts,
@@ -172,39 +169,34 @@ fn resolve_sort_imports_options(
   let newlines_between = get_nullable_value::<bool>(&mut obj, "newlinesBetween", &mut inner_diagnostics)
     .or(partition_by_newline.then_some(false));
 
-  let newline_boundary_overrides: Vec<Option<bool>> = obj
-    .shift_remove("newlineBoundaryOverrides")
-    .and_then(|v| v.into_array())
-    .map(|values| {
-      values
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, value)| match value {
-          ConfigKeyValue::Bool(value) => Some(Some(value)),
-          ConfigKeyValue::Null => Some(None),
-          _ => {
-            inner_diagnostics.push(ConfigurationDiagnostic {
-              property_name: format!("{property_name}.newlineBoundaryOverrides.{index}"),
-              message: "Expected a boolean or null.".to_string(),
-            });
-            None
-          }
-        })
-        .collect()
-    })
-    .unwrap_or_default();
+  let newline_boundary_overrides: Vec<Option<bool>> =
+    take_array(&mut obj, "newlineBoundaryOverrides", &mut inner_diagnostics)
+      .map(|values| {
+        values
+          .into_iter()
+          .enumerate()
+          .filter_map(|(index, value)| match value {
+            ConfigKeyValue::Bool(value) => Some(Some(value)),
+            ConfigKeyValue::Null => Some(None),
+            _ => {
+              inner_diagnostics.push(ConfigurationDiagnostic {
+                property_name: format!("newlineBoundaryOverrides.{index}"),
+                message: "Expected a boolean or null.".to_string(),
+              });
+              None
+            }
+          })
+          .collect()
+      })
+      .unwrap_or_default();
 
-  // Parse internalPattern as array of strings
-  let internal_pattern = obj
-    .shift_remove("internalPattern")
-    .and_then(|v| v.into_array())
-    .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
+  let internal_pattern = take_string_array(&mut obj, "internalPattern", &mut inner_diagnostics)
     .unwrap_or_else(|| vec!["~/".to_string(), "@/".to_string(), "#".to_string()]);
 
   // Parse groups, where each item is a group name, an array of group names, or a
   // `{ "newlinesBetween": bool }` marker for the boundary between two groups
-  let (groups, marker_overrides) = match obj.shift_remove("groups").and_then(|v| v.into_array()) {
-    Some(items) => resolve_sort_imports_groups(items, &property_name, &mut inner_diagnostics),
+  let (groups, marker_overrides) = match take_array(&mut obj, "groups", &mut inner_diagnostics) {
+    Some(items) => resolve_sort_imports_groups(items, &mut inner_diagnostics),
     None => (
       vec![
         vec!["builtin".to_string()],
@@ -220,7 +212,7 @@ fn resolve_sort_imports_options(
   let newline_boundary_overrides = if marker_overrides.iter().any(Option::is_some) {
     if !newline_boundary_overrides.is_empty() {
       inner_diagnostics.push(ConfigurationDiagnostic {
-        property_name: format!("{property_name}.newlineBoundaryOverrides"),
+        property_name: "newlineBoundaryOverrides".to_string(),
         message: "cannot be used along with `{ \"newlinesBetween\" }` markers in `groups`".to_string(),
       });
     }
@@ -230,27 +222,18 @@ fn resolve_sort_imports_options(
   };
 
   // Parse customGroups as array of objects with groupName and elementNamePattern
-  let custom_groups = obj
-    .shift_remove("customGroups")
-    .and_then(|v| v.into_array())
+  let custom_groups = take_array(&mut obj, "customGroups", &mut inner_diagnostics)
     .map(|arr| {
       arr
         .into_iter()
         .enumerate()
-        .filter_map(|(index, value)| resolve_custom_group(value, &property_name, index, &mut inner_diagnostics))
+        .filter_map(|(index, value)| resolve_custom_group(value, index, &mut inner_diagnostics))
         .collect::<Vec<_>>()
     })
     .unwrap_or_default();
 
-  // Report unknown properties within experimentalSortImports
-  for (key, _) in obj {
-    inner_diagnostics.push(ConfigurationDiagnostic {
-      property_name: format!("{property_name}.{key}"),
-      message: "Unknown property".to_string(),
-    });
-  }
-
-  diagnostics.extend(inner_diagnostics);
+  push_unknown_properties(obj, &mut inner_diagnostics);
+  diagnostics.extend(with_parent(&property_name, inner_diagnostics));
 
   let options = SortImportsOptions {
     partition_by_newline,
@@ -284,29 +267,11 @@ fn resolve_tailwindcss_options(
   let preserve_whitespace =
     get_nullable_value::<bool>(&mut obj, "preserveWhitespace", &mut inner_diagnostics).unwrap_or(false);
 
-  // Parse functions as array of strings
-  let functions = obj
-    .shift_remove("functions")
-    .and_then(|v| v.into_array())
-    .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
-    .unwrap_or_default();
+  let functions = take_string_array(&mut obj, "functions", &mut inner_diagnostics).unwrap_or_default();
+  let attributes = take_string_array(&mut obj, "attributes", &mut inner_diagnostics).unwrap_or_default();
 
-  // Parse attributes as array of strings
-  let attributes = obj
-    .shift_remove("attributes")
-    .and_then(|v| v.into_array())
-    .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
-    .unwrap_or_default();
-
-  // Report unknown properties within experimentalTailwindcss
-  for (key, _) in obj {
-    inner_diagnostics.push(ConfigurationDiagnostic {
-      property_name: format!("{property_name}.{key}"),
-      message: "Unknown property".to_string(),
-    });
-  }
-
-  diagnostics.extend(inner_diagnostics);
+  push_unknown_properties(obj, &mut inner_diagnostics);
+  diagnostics.extend(with_parent(&property_name, inner_diagnostics));
 
   Some(TailwindcssOptions {
     functions,
@@ -342,52 +307,61 @@ fn resolve_jsdoc_options(
     keep_unparsable_example_indent: get_nullable_value(&mut obj, "keepUnparsableExampleIndent", &mut inner_diagnostics)
       .unwrap_or(false),
   };
-  for (key, _) in obj {
-    inner_diagnostics.push(ConfigurationDiagnostic {
-      property_name: format!("{property_name}.{key}"),
-      message: "Unknown property".to_string(),
-    });
-  }
-  diagnostics.extend(inner_diagnostics);
+  push_unknown_properties(obj, &mut inner_diagnostics);
+  diagnostics.extend(with_parent(&property_name, inner_diagnostics));
   Some(options)
 }
 
 fn resolve_sort_imports_groups(
   items: Vec<ConfigKeyValue>,
-  property_name: &str,
   diagnostics: &mut Vec<ConfigurationDiagnostic>,
 ) -> (Vec<Vec<String>>, Vec<Option<bool>>) {
   let mut groups: Vec<Vec<String>> = Vec::new();
   let mut newline_boundary_overrides = Vec::new();
   let mut pending_override = None;
-  let mut add_diagnostic = |message: &str| {
-    diagnostics.push(ConfigurationDiagnostic {
-      property_name: format!("{property_name}.groups"),
-      message: message.to_string(),
-    });
+  let groups_diagnostic = |message: &str| ConfigurationDiagnostic {
+    property_name: "groups".to_string(),
+    message: message.to_string(),
   };
 
-  for item in items {
+  for (index, item) in items.into_iter().enumerate() {
     let group = match item {
       ConfigKeyValue::String(name) => vec![name],
-      ConfigKeyValue::Array(names) => names.into_iter().filter_map(|name| name.into_string()).collect(),
+      ConfigKeyValue::Array(names) => names
+        .into_iter()
+        .enumerate()
+        .filter_map(|(name_index, name)| match name {
+          ConfigKeyValue::String(name) => Some(name),
+          _ => {
+            diagnostics.push(ConfigurationDiagnostic {
+              property_name: format!("groups.{index}.{name_index}"),
+              message: "Expected a string.".to_string(),
+            });
+            None
+          }
+        })
+        .collect(),
       ConfigKeyValue::Object(mut marker) => {
-        match marker.shift_remove("newlinesBetween") {
+        let message = match marker.shift_remove("newlinesBetween") {
           Some(ConfigKeyValue::Bool(value)) if marker.is_empty() => {
             if groups.is_empty() {
-              add_diagnostic("`{ \"newlinesBetween\" }` marker cannot appear at the start of `groups`");
+              Some("`{ \"newlinesBetween\" }` marker cannot appear at the start of `groups`")
             } else if pending_override.is_some() {
-              add_diagnostic("consecutive `{ \"newlinesBetween\" }` markers are not allowed in `groups`");
+              Some("consecutive `{ \"newlinesBetween\" }` markers are not allowed in `groups`")
             } else {
               pending_override = Some(value);
+              None
             }
           }
-          _ => add_diagnostic("expected an object item to only have a boolean `newlinesBetween` property"),
-        }
+          _ => Some("expected an object item to only have a boolean `newlinesBetween` property"),
+        };
+        diagnostics.extend(message.map(groups_diagnostic));
         continue;
       }
       _ => {
-        add_diagnostic("expected a string, an array of strings, or a `{ \"newlinesBetween\" }` marker");
+        diagnostics.push(groups_diagnostic(
+          "expected a string, an array of strings, or a `{ \"newlinesBetween\" }` marker",
+        ));
         continue;
       }
     };
@@ -398,7 +372,9 @@ fn resolve_sort_imports_groups(
   }
 
   if pending_override.is_some() {
-    add_diagnostic("`{ \"newlinesBetween\" }` marker cannot appear at the end of `groups`");
+    diagnostics.push(groups_diagnostic(
+      "`{ \"newlinesBetween\" }` marker cannot appear at the end of `groups`",
+    ));
   }
 
   (groups, newline_boundary_overrides)
@@ -407,70 +383,60 @@ fn resolve_sort_imports_groups(
 /// Resolves an item of `customGroups`, reporting the parts of it that aren't valid.
 fn resolve_custom_group(
   value: ConfigKeyValue,
-  property_name: &str,
   index: usize,
   diagnostics: &mut Vec<ConfigurationDiagnostic>,
 ) -> Option<CustomGroupDefinition> {
   let ConfigKeyValue::Object(mut obj) = value else {
     diagnostics.push(ConfigurationDiagnostic {
-      property_name: format!("{property_name}.customGroups.{index}"),
+      property_name: format!("customGroups.{index}"),
       message: "Expected an object.".to_string(),
     });
     return None;
   };
 
-  let group_name = obj
-    .shift_remove("groupName")
-    .and_then(|v| v.into_string())
-    .unwrap_or_default();
-  let element_name_pattern = obj
-    .shift_remove("elementNamePattern")
-    .and_then(|v| v.into_array())
-    .map(|arr| arr.into_iter().filter_map(|v| v.into_string()).collect::<Vec<_>>())
-    .unwrap_or_default();
-
   let mut item_diagnostics = Vec::new();
-  let selector = get_nullable_value(&mut obj, "selector", &mut item_diagnostics);
-  let modifiers = match obj.shift_remove("modifiers") {
-    Some(ConfigKeyValue::Array(values)) => values
-      .into_iter()
-      .enumerate()
-      .filter_map(|(modifier_index, value)| {
-        let result = match value {
-          ConfigKeyValue::String(value) => value.parse::<ImportModifier>().map_err(|err| err.to_string()),
-          _ => Err("Expected a string.".to_string()),
-        };
-        match result {
-          Ok(modifier) => Some(modifier),
-          Err(message) => {
-            item_diagnostics.push(ConfigurationDiagnostic {
-              property_name: format!("modifiers.{modifier_index}"),
-              message,
-            });
-            None
-          }
-        }
-      })
-      .collect(),
-    Some(ConfigKeyValue::Null) | None => Vec::new(),
+  let group_name = match obj.shift_remove("groupName") {
+    Some(ConfigKeyValue::String(group_name)) => group_name,
+    Some(ConfigKeyValue::Null) | None => String::new(),
     Some(_) => {
       item_diagnostics.push(ConfigurationDiagnostic {
-        property_name: "modifiers".to_string(),
-        message: "Expected an array.".to_string(),
+        property_name: "groupName".to_string(),
+        message: "Expected a string.".to_string(),
       });
-      Vec::new()
+      String::new()
     }
   };
-  for (key, _) in obj {
-    item_diagnostics.push(ConfigurationDiagnostic {
-      property_name: key,
-      message: "Unknown property".to_string(),
-    });
+  let element_name_pattern =
+    take_string_array(&mut obj, "elementNamePattern", &mut item_diagnostics).unwrap_or_default();
+  let selector = get_nullable_value(&mut obj, "selector", &mut item_diagnostics);
+  let modifiers = take_array(&mut obj, "modifiers", &mut item_diagnostics)
+    .map(|values| {
+      values
+        .into_iter()
+        .enumerate()
+        .filter_map(|(modifier_index, value)| {
+          let result = match value {
+            ConfigKeyValue::String(value) => value.parse::<ImportModifier>().map_err(|err| err.to_string()),
+            _ => Err("Expected a string.".to_string()),
+          };
+          match result {
+            Ok(modifier) => Some(modifier),
+            Err(message) => {
+              item_diagnostics.push(ConfigurationDiagnostic {
+                property_name: format!("modifiers.{modifier_index}"),
+                message,
+              });
+              None
+            }
+          }
+        })
+        .collect()
+    })
+    .unwrap_or_default();
+  push_unknown_properties(obj, &mut item_diagnostics);
+  if !item_diagnostics.is_empty() {
+    diagnostics.extend(with_parent(&format!("customGroups.{index}"), item_diagnostics));
   }
-  diagnostics.extend(item_diagnostics.into_iter().map(|diagnostic| ConfigurationDiagnostic {
-    property_name: format!("{property_name}.customGroups.{index}.{}", diagnostic.property_name),
-    message: diagnostic.message,
-  }));
 
   Some(CustomGroupDefinition {
     group_name,
@@ -523,4 +489,68 @@ fn take_aliased_value(
     }
   }
   result
+}
+
+/// Takes the value of an array option, reporting a value that isn't an array.
+/// A null value is the same as the option not being set.
+fn take_array(
+  obj: &mut ConfigKeyMap,
+  key: &str,
+  diagnostics: &mut Vec<ConfigurationDiagnostic>,
+) -> Option<Vec<ConfigKeyValue>> {
+  match obj.shift_remove(key)? {
+    ConfigKeyValue::Array(values) => Some(values),
+    ConfigKeyValue::Null => None,
+    _ => {
+      diagnostics.push(ConfigurationDiagnostic {
+        property_name: key.to_string(),
+        message: "Expected an array.".to_string(),
+      });
+      None
+    }
+  }
+}
+
+/// Takes the value of an option that's an array of strings, reporting the items that aren't strings.
+fn take_string_array(
+  obj: &mut ConfigKeyMap,
+  key: &str,
+  diagnostics: &mut Vec<ConfigurationDiagnostic>,
+) -> Option<Vec<String>> {
+  let values = take_array(obj, key, diagnostics)?;
+  let strings = values
+    .into_iter()
+    .enumerate()
+    .filter_map(|(index, value)| match value {
+      ConfigKeyValue::String(value) => Some(value),
+      _ => {
+        diagnostics.push(ConfigurationDiagnostic {
+          property_name: format!("{key}.{index}"),
+          message: "Expected a string.".to_string(),
+        });
+        None
+      }
+    })
+    .collect();
+  Some(strings)
+}
+
+/// Reports the properties left in the object of an option as unknown.
+fn push_unknown_properties(obj: ConfigKeyMap, diagnostics: &mut Vec<ConfigurationDiagnostic>) {
+  diagnostics.extend(obj.into_iter().map(|(key, _)| ConfigurationDiagnostic {
+    property_name: key,
+    message: "Unknown property".to_string(),
+  }));
+}
+
+/// Names the diagnostics of the properties in the object of an option by their path
+/// from the root of the configuration (ex. `order` becomes `sortImports.order`).
+fn with_parent(
+  property_name: &str,
+  diagnostics: Vec<ConfigurationDiagnostic>,
+) -> impl Iterator<Item = ConfigurationDiagnostic> {
+  diagnostics.into_iter().map(move |diagnostic| ConfigurationDiagnostic {
+    property_name: format!("{property_name}.{}", diagnostic.property_name),
+    message: diagnostic.message,
+  })
 }
