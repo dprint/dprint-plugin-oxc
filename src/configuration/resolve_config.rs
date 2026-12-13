@@ -319,34 +319,49 @@ fn resolve_sort_imports_groups(
   let mut groups: Vec<Vec<String>> = Vec::new();
   let mut newline_boundary_overrides = Vec::new();
   let mut pending_override = None;
-  let mut add_diagnostic = |message: &str| {
-    diagnostics.push(ConfigurationDiagnostic {
-      property_name: "groups".to_string(),
-      message: message.to_string(),
-    });
+  let groups_diagnostic = |message: &str| ConfigurationDiagnostic {
+    property_name: "groups".to_string(),
+    message: message.to_string(),
   };
 
-  for item in items {
+  for (index, item) in items.into_iter().enumerate() {
     let group = match item {
       ConfigKeyValue::String(name) => vec![name],
-      ConfigKeyValue::Array(names) => names.into_iter().filter_map(|name| name.into_string()).collect(),
+      ConfigKeyValue::Array(names) => names
+        .into_iter()
+        .enumerate()
+        .filter_map(|(name_index, name)| match name {
+          ConfigKeyValue::String(name) => Some(name),
+          _ => {
+            diagnostics.push(ConfigurationDiagnostic {
+              property_name: format!("groups.{index}.{name_index}"),
+              message: "Expected a string.".to_string(),
+            });
+            None
+          }
+        })
+        .collect(),
       ConfigKeyValue::Object(mut marker) => {
-        match marker.shift_remove("newlinesBetween") {
+        let message = match marker.shift_remove("newlinesBetween") {
           Some(ConfigKeyValue::Bool(value)) if marker.is_empty() => {
             if groups.is_empty() {
-              add_diagnostic("`{ \"newlinesBetween\" }` marker cannot appear at the start of `groups`");
+              Some("`{ \"newlinesBetween\" }` marker cannot appear at the start of `groups`")
             } else if pending_override.is_some() {
-              add_diagnostic("consecutive `{ \"newlinesBetween\" }` markers are not allowed in `groups`");
+              Some("consecutive `{ \"newlinesBetween\" }` markers are not allowed in `groups`")
             } else {
               pending_override = Some(value);
+              None
             }
           }
-          _ => add_diagnostic("expected an object item to only have a boolean `newlinesBetween` property"),
-        }
+          _ => Some("expected an object item to only have a boolean `newlinesBetween` property"),
+        };
+        diagnostics.extend(message.map(groups_diagnostic));
         continue;
       }
       _ => {
-        add_diagnostic("expected a string, an array of strings, or a `{ \"newlinesBetween\" }` marker");
+        diagnostics.push(groups_diagnostic(
+          "expected a string, an array of strings, or a `{ \"newlinesBetween\" }` marker",
+        ));
         continue;
       }
     };
@@ -357,7 +372,9 @@ fn resolve_sort_imports_groups(
   }
 
   if pending_override.is_some() {
-    add_diagnostic("`{ \"newlinesBetween\" }` marker cannot appear at the end of `groups`");
+    diagnostics.push(groups_diagnostic(
+      "`{ \"newlinesBetween\" }` marker cannot appear at the end of `groups`",
+    ));
   }
 
   (groups, newline_boundary_overrides)
@@ -369,20 +386,26 @@ fn resolve_custom_group(
   index: usize,
   diagnostics: &mut Vec<ConfigurationDiagnostic>,
 ) -> Option<CustomGroupDefinition> {
-  let property_name = format!("customGroups.{index}");
   let ConfigKeyValue::Object(mut obj) = value else {
     diagnostics.push(ConfigurationDiagnostic {
-      property_name,
+      property_name: format!("customGroups.{index}"),
       message: "Expected an object.".to_string(),
     });
     return None;
   };
 
   let mut item_diagnostics = Vec::new();
-  let group_name = obj
-    .shift_remove("groupName")
-    .and_then(|v| v.into_string())
-    .unwrap_or_default();
+  let group_name = match obj.shift_remove("groupName") {
+    Some(ConfigKeyValue::String(group_name)) => group_name,
+    Some(ConfigKeyValue::Null) | None => String::new(),
+    Some(_) => {
+      item_diagnostics.push(ConfigurationDiagnostic {
+        property_name: "groupName".to_string(),
+        message: "Expected a string.".to_string(),
+      });
+      String::new()
+    }
+  };
   let element_name_pattern =
     take_string_array(&mut obj, "elementNamePattern", &mut item_diagnostics).unwrap_or_default();
   let selector = get_nullable_value(&mut obj, "selector", &mut item_diagnostics);
@@ -411,7 +434,9 @@ fn resolve_custom_group(
     })
     .unwrap_or_default();
   push_unknown_properties(obj, &mut item_diagnostics);
-  diagnostics.extend(with_parent(&property_name, item_diagnostics));
+  if !item_diagnostics.is_empty() {
+    diagnostics.extend(with_parent(&format!("customGroups.{index}"), item_diagnostics));
+  }
 
   Some(CustomGroupDefinition {
     group_name,

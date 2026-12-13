@@ -334,6 +334,18 @@ fn should_have_diagnostics_for_invalid_config() {
       "sortImports.customGroups.0.elementNamePattern",
     ),
     (
+      serde_json::json!({
+        "sortImports": {
+          "customGroups": [{ "groupName": 1, "elementNamePattern": ["react"] }],
+        },
+      }),
+      "sortImports.customGroups.0.groupName",
+    ),
+    (
+      serde_json::json!({ "sortImports": { "groups": ["builtin", ["internal", 1]] } }),
+      "sortImports.groups.1.1",
+    ),
+    (
       serde_json::json!({ "sortTailwindcss": { "functions": "clsx" } }),
       "sortTailwindcss.functions",
     ),
