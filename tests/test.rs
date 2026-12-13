@@ -286,6 +286,57 @@ fn should_have_diagnostics_for_invalid_config() {
       serde_json::json!({ "sortImports": { "groups": ["builtin", { "newlinesBetween": true }] } }),
       "sortImports.groups",
     ),
+    // the properties of the objects are named by their path from the root
+    (
+      serde_json::json!({ "sortImports": { "order": "sideways" } }),
+      "sortImports.order",
+    ),
+    (
+      serde_json::json!({ "experimentalSortImports": { "ignoreCase": "yes" } }),
+      "experimentalSortImports.ignoreCase",
+    ),
+    (
+      serde_json::json!({ "jsdoc": { "commentLineStrategy": "sometimes" } }),
+      "jsdoc.commentLineStrategy",
+    ),
+    (
+      serde_json::json!({ "sortTailwindcss": { "preserveWhitespace": "yes" } }),
+      "sortTailwindcss.preserveWhitespace",
+    ),
+    (
+      serde_json::json!({ "sortPackageJson": { "sortScripts": "yes" } }),
+      "sortPackageJson.sortScripts",
+    ),
+    // and values that aren't arrays are reported rather than ignored
+    (
+      serde_json::json!({ "sortImports": { "groups": "builtin" } }),
+      "sortImports.groups",
+    ),
+    (
+      serde_json::json!({ "sortImports": { "newlineBoundaryOverrides": true } }),
+      "sortImports.newlineBoundaryOverrides",
+    ),
+    (
+      serde_json::json!({ "sortImports": { "customGroups": { "groupName": "react" } } }),
+      "sortImports.customGroups",
+    ),
+    (
+      serde_json::json!({ "sortImports": { "internalPattern": ["~/", 1] } }),
+      "sortImports.internalPattern.1",
+    ),
+    (
+      serde_json::json!({
+        "sortImports": {
+          "customGroups": [{ "groupName": "react", "elementNamePattern": "react" }],
+          "groups": ["react", "unknown"],
+        },
+      }),
+      "sortImports.customGroups.0.elementNamePattern",
+    ),
+    (
+      serde_json::json!({ "sortTailwindcss": { "functions": "clsx" } }),
+      "sortTailwindcss.functions",
+    ),
   ] {
     let diagnostics = resolve(config.clone()).diagnostics;
     assert_eq!(
