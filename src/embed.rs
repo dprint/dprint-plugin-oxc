@@ -7,6 +7,7 @@ use oxc_formatter::ExpressionRoot;
 use oxc_formatter::HtmlInJsTemplate;
 use oxc_formatter::JsEmbeddedIn;
 use oxc_formatter::JsRoot;
+use oxc_formatter::JsxMarkup;
 use oxc_formatter::MarkdownInJsTemplate;
 use oxc_formatter::ProgramLayout;
 use oxc_formatter::ProgramSemicolons;
@@ -27,11 +28,13 @@ use oxc_formatter_css::CssEmbeddedIn;
 use oxc_formatter_css::CssFormatOptions;
 use oxc_formatter_css::CssVariant;
 use oxc_formatter_graphql::GraphqlFormatOptions;
+use oxc_formatter_htmlish::AstroExpressionPosition;
 use oxc_formatter_htmlish::CssInHtmlStyleAttribute;
 use oxc_formatter_htmlish::HtmlishEmbeddedIn;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
 use oxc_formatter_htmlish::JsInAngularTemplate;
+use oxc_formatter_htmlish::JsInAstroExpression;
 use oxc_formatter_htmlish::JsInHtmlEventHandler;
 use oxc_formatter_htmlish::JsInVueTemplate;
 use oxc_formatter_json::JsonFormatOptions;
@@ -93,6 +96,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
         js_options(&options, js_root),
         js_root,
         js_embedded_in,
+        request.preformatted,
       )),
       "typescript" | "angular-ts" => to_js_response(oxc_formatter::format_to_ir(
         session,
@@ -101,6 +105,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
         js_options(&options, js_root),
         js_root,
         js_embedded_in,
+        request.preformatted,
       )),
       "graphql" | "gql" => to_response(oxc_formatter_graphql::format_to_ir(session, text, options.graphql)),
       "css" | "postcss" | "scss" | "less" => {
@@ -127,7 +132,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           },
         ))
       }
-      "html" | "vue" | "angular-html" | "angular" => {
+      "html" | "vue" | "angular-html" | "angular" | "astro" => {
         let embedded_in = if let Some(context) = request.parent_context_as::<HtmlInJsTemplate>() {
           // a JS template literal's HTML (`html` tag, Angular's `@Component` template)
           Some(HtmlishEmbeddedIn {
@@ -152,6 +157,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
             variant: match request.language {
               "vue" => HtmlishVariant::Vue,
               "angular-html" | "angular" => HtmlishVariant::Angular,
+              "astro" => HtmlishVariant::Astro,
               _ => HtmlishVariant::Html,
             },
             ..options.html.clone()
@@ -199,6 +205,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           js_options(&options, js_root),
           js_root,
           js_embedded_in,
+          request.preformatted,
         )),
         Err(_) => DispatchResponse::PreserveOriginal,
       },
@@ -295,8 +302,45 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
       inlines_code: false,
       template_expressions_only: true,
       pipes: true,
+      ..JsEmbeddedIn::default()
     };
     return (JsRoot::Expression(root), embedded_in);
+  }
+  if let Some(&part) = request.parent_context_as::<JsInAstroExpression>() {
+    let JsInAstroExpression {
+      position,
+      markup_as_html,
+      tailwind_classes,
+    } = part;
+    let embedded_in = JsEmbeddedIn {
+      inlines_code: true,
+      markup_as_html,
+      jsx_markup: Some(JsxMarkup {
+        children: JsInAstroExpression::MARKUP_CHILDREN,
+        reads_raw_text: JsInAstroExpression::READS_RAW_TEXT,
+        js_string_attributes: JsInAstroExpression::JS_STRING_ATTRIBUTES,
+      }),
+      tailwind_bound_attribute: Some(JsInAstroExpression::TAILWIND_BOUND_ATTRIBUTE),
+      ..JsEmbeddedIn::default()
+    };
+    let layout = match position {
+      AstroExpressionPosition::Child => ExpressionLayout::JsxContainer { child: true },
+      AstroExpressionPosition::Attribute | AstroExpressionPosition::Prop => {
+        ExpressionLayout::JsxContainer { child: false }
+      }
+      AstroExpressionPosition::Spread => ExpressionLayout::JsxSpread,
+      AstroExpressionPosition::Markup => ExpressionLayout::Bare,
+      AstroExpressionPosition::Empty => return (JsRoot::EmptyJsxContainer, embedded_in),
+    };
+    let in_parens = position.reads_as_one_value();
+    return (
+      JsRoot::Expression(ExpressionRoot {
+        in_parens,
+        tailwind_classes,
+        ..expression(layout)
+      }),
+      embedded_in,
+    );
   }
   if request.parent_context_as::<JsInHtmlEventHandler>().is_some() {
     let root = in_attribute(ProgramSemicolons::LoneExpressionOmitted);
@@ -407,6 +451,7 @@ fn format_fence(
         text: code,
         input_kind: InputKind::Fragment,
         parent_context: Some(&HtmlInJsdocFence),
+        preformatted: None,
         host_language: false,
       },
       printer_options,
@@ -467,6 +512,7 @@ mod test {
       "vue",
       "angular-html",
       "angular",
+      "astro",
     ] {
       let text = match language {
         "graphql" | "gql" => "{ a }",
@@ -477,6 +523,7 @@ mod test {
         "html" => "<p>  a  </p>",
         "vue" => "<template><p>{{ a }}</p></template>",
         "angular-html" | "angular" => "<p>{{ a }}</p>",
+        "astro" => "---\nconst  a=1\n---\n<p>{a}</p>",
         _ => "a  =  1",
       };
       let response = session.dispatch(DispatchRequest {
@@ -484,6 +531,7 @@ mod test {
         text,
         input_kind: InputKind::Fragment,
         parent_context: None,
+        preformatted: None,
         host_language: false,
       });
       assert!(

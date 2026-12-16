@@ -1,3 +1,5 @@
+use super::AstroCompressHtml;
+use super::AstroOptions;
 use super::CommentLineStrategy;
 use super::Configuration;
 use super::CustomGroupDefinition;
@@ -76,10 +78,9 @@ pub fn resolve_config(
       .or_else(|| get_nullable_value(&mut config, "trailingComma", &mut diagnostics)),
     bracket_spacing: get_nullable_value(&mut config, "bracketSpacing", &mut diagnostics),
     bracket_same_line: get_nullable_value(&mut config, "bracketSameLine", &mut diagnostics),
-    attribute_position: get_nullable_value(&mut config, "attributePosition", &mut diagnostics),
-    expand: get_nullable_value(&mut config, "expand", &mut diagnostics),
+    single_attribute_per_line: get_nullable_value(&mut config, "singleAttributePerLine", &mut diagnostics),
+    object_wrap: get_nullable_value(&mut config, "objectWrap", &mut diagnostics),
     operator_position: get_nullable_value(&mut config, "operatorPosition", &mut diagnostics),
-    experimental_ternaries: get_nullable_value(&mut config, "experimentalTernaries", &mut diagnostics),
     html_whitespace_sensitivity_ignore: get_nullable_value(
       &mut config,
       "htmlWhitespaceSensitivityIgnore",
@@ -105,6 +106,8 @@ pub fn resolve_config(
     markdown_enabled: get_nullable_value(&mut config, "markdown.enabled", &mut diagnostics),
     vue_enabled: get_nullable_value(&mut config, "vue.enabled", &mut diagnostics),
     vue_indent_script_and_style: get_nullable_value(&mut config, "vueIndentScriptAndStyle", &mut diagnostics),
+    astro_enabled: get_nullable_value(&mut config, "astro.enabled", &mut diagnostics),
+    astro: resolve_astro_options(&mut config, &mut diagnostics),
     html_enabled: get_nullable_value(&mut config, "html.enabled", &mut diagnostics),
     html_whitespace_sensitivity: get_nullable_value(&mut config, "htmlWhitespaceSensitivity", &mut diagnostics),
     toml_enabled: get_nullable_value(&mut config, "toml.enabled", &mut diagnostics),
@@ -310,6 +313,34 @@ fn resolve_jsdoc_options(
   push_unknown_properties(obj, &mut inner_diagnostics);
   diagnostics.extend(with_parent(&property_name, inner_diagnostics));
   Some(options)
+}
+
+fn resolve_astro_options(
+  config: &mut ConfigKeyMap,
+  diagnostics: &mut Vec<ConfigurationDiagnostic>,
+) -> Option<AstroOptions> {
+  let value = config.shift_remove("astro")?;
+  match value {
+    ConfigKeyValue::Null => None,
+    ConfigKeyValue::Object(mut obj) => {
+      let mut inner_diagnostics = Vec::new();
+      let options = AstroOptions {
+        compress_html: get_nullable_value::<AstroCompressHtml>(&mut obj, "compressHTML", &mut inner_diagnostics),
+        allow_shorthand: get_nullable_value(&mut obj, "allowShorthand", &mut inner_diagnostics),
+        skip_frontmatter: get_nullable_value(&mut obj, "skipFrontmatter", &mut inner_diagnostics).unwrap_or(false),
+      };
+      push_unknown_properties(obj, &mut inner_diagnostics);
+      diagnostics.extend(with_parent("astro", inner_diagnostics));
+      Some(options)
+    }
+    _ => {
+      diagnostics.push(ConfigurationDiagnostic {
+        property_name: "astro".to_string(),
+        message: "expected an object".to_string(),
+      });
+      None
+    }
+  }
 }
 
 fn resolve_sort_imports_groups(

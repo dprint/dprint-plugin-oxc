@@ -1,5 +1,5 @@
-~~ expand: never, indentStyle: space ~~
-== should never expand objects and arrays ==
+~~ objectWrap: collapse, indentStyle: space ~~
+== should collapse objects that fit on one line ==
 const obj = {
   a: 1,
   b: 2

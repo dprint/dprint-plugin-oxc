@@ -19,6 +19,7 @@ for (
     ["file.graphql", "{a}", "{\n  a\n}\n"],
     ["file.yaml", "a:   1", "a: 1\n"],
     ["file.toml", "a=1", "a = 1\n"],
+    ["Page.astro", "---\nconst a=1\n---\n<p>{a}</p>", "---\nconst a = 1;\n---\n\n<p>{a}</p>\n"],
     ["file.ts", "const a = css`a{b:c}`;", "const a = css`\n  a {\n    b: c;\n  }\n`;\n"],
   ]
 ) {

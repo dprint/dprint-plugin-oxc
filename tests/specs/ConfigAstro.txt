@@ -1,0 +1,13 @@
+-- Page.astro --
+~~ {"astro": {"allowShorthand": true, "skipFrontmatter": true, "compressHTML": "html"}} ~~
+== astro options ==
+---
+const   value=1
+---
+<div value={value}>   <span>hello</span>   </div>
+[expect]
+---
+const   value=1
+---
+
+<div {value}><span>hello</span></div>
