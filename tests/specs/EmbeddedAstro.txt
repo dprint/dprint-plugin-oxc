@@ -1,0 +1,16 @@
+-- file.md --
+!! astro code block in markdown !!
+```astro
+---
+const a=1
+---
+<p>{a+1}</p>
+```
+[expect]
+```astro
+---
+const a = 1;
+---
+
+<p>{a + 1}</p>
+```

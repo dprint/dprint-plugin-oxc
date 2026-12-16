@@ -1,0 +1,26 @@
+-- Page.astro --
+== frontmatter template and style ==
+---
+const title:string="hello"
+const items=[1,2,3]
+---
+<main><h1>{title}</h1><ul>{items.map((item)=><li>{item}</li>)}</ul></main><style>.a{color:red}</style>
+[expect]
+---
+const title: string = "hello";
+const items = [1, 2, 3];
+---
+
+<main>
+  <h1>{title}</h1>
+  <ul>
+    {items.map((item) => (
+      <li>{item}</li>
+    ))}
+  </ul>
+</main>
+<style>
+  .a {
+    color: red;
+  }
+</style>

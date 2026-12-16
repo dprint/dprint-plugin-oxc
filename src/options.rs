@@ -1,14 +1,13 @@
 use oxc_formatter::ArrowParentheses;
-use oxc_formatter::AttributePosition;
 use oxc_formatter::CommentLineStrategy;
 use oxc_formatter::CustomGroupDefinition;
-use oxc_formatter::Expand;
 use oxc_formatter::GroupEntry;
 use oxc_formatter::ImportModifier;
 use oxc_formatter::ImportSelector;
 use oxc_formatter::JsFormatOptions;
 use oxc_formatter::JsdocOptions;
 use oxc_formatter::LineWrappingStyle;
+use oxc_formatter::ObjectWrap;
 use oxc_formatter::OperatorPosition;
 use oxc_formatter::QuoteProperties;
 use oxc_formatter::QuoteStyle;
@@ -25,6 +24,7 @@ use oxc_formatter_core::LineWidth;
 use oxc_formatter_css::CssFormatOptions;
 use oxc_formatter_css::CssVariant;
 use oxc_formatter_graphql::GraphqlFormatOptions;
+use oxc_formatter_htmlish::AstroCompressHtml;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
 use oxc_formatter_htmlish::WhitespaceSensitivity;
@@ -130,20 +130,17 @@ pub fn build_js_options(config: &Configuration) -> JsFormatOptions {
   }
 
   if let Some(bracket_same_line) = config.bracket_same_line {
-    options.bracket_same_line = bracket_same_line.into();
+    options.bracket_same_line = bracket_same_line;
   }
 
-  if let Some(attribute_position) = config.attribute_position {
-    options.attribute_position = match attribute_position {
-      crate::configuration::AttributePosition::Auto => AttributePosition::Auto,
-      crate::configuration::AttributePosition::Multiline => AttributePosition::Multiline,
-    };
+  if let Some(single_attribute_per_line) = config.single_attribute_per_line {
+    options.single_attribute_per_line = single_attribute_per_line;
   }
 
-  if let Some(expand) = config.expand {
-    options.expand = match expand {
-      crate::configuration::Expand::Auto => Expand::Auto,
-      crate::configuration::Expand::Never => Expand::Never,
+  if let Some(object_wrap) = config.object_wrap {
+    options.object_wrap = match object_wrap {
+      crate::configuration::ObjectWrap::Preserve => ObjectWrap::Preserve,
+      crate::configuration::ObjectWrap::Collapse => ObjectWrap::Collapse,
     };
   }
 
@@ -152,10 +149,6 @@ pub fn build_js_options(config: &Configuration) -> JsFormatOptions {
       crate::configuration::OperatorPosition::Start => OperatorPosition::Start,
       crate::configuration::OperatorPosition::End => OperatorPosition::End,
     };
-  }
-
-  if let Some(experimental_ternaries) = config.experimental_ternaries {
-    options.experimental_ternaries = experimental_ternaries;
   }
 
   if let Some(html_whitespace_sensitivity_ignore) = config.html_whitespace_sensitivity_ignore {
@@ -288,22 +281,25 @@ pub fn build_json_options(config: &Configuration, variant: JsonVariant) -> JsonF
     options.bracket_spacing = bracket_spacing.into();
   }
 
-  if let Some(expand) = config.expand {
-    options.expand = match expand {
-      crate::configuration::Expand::Auto => oxc_formatter_json::Expand::Auto,
-      crate::configuration::Expand::Never => oxc_formatter_json::Expand::Never,
+  if let Some(object_wrap) = config.object_wrap {
+    options.object_wrap = match object_wrap {
+      crate::configuration::ObjectWrap::Preserve => oxc_formatter_json::ObjectWrap::Preserve,
+      crate::configuration::ObjectWrap::Collapse => oxc_formatter_json::ObjectWrap::Collapse,
     };
   }
 
-  if let Some(single_quote) = is_single_quote(config) {
-    options.single_quote = single_quote.into();
+  if let Some(quote_style) = config.quote_style {
+    options.quote_style = match quote_style {
+      crate::configuration::QuoteStyle::Single => oxc_formatter_json::QuoteStyle::Single,
+      crate::configuration::QuoteStyle::Double => oxc_formatter_json::QuoteStyle::Double,
+    };
   }
 
   if let Some(quote_properties) = config.quote_properties {
-    options.quote_props = match quote_properties {
-      crate::configuration::QuoteProperties::AsNeeded => oxc_formatter_json::QuoteProps::AsNeeded,
-      crate::configuration::QuoteProperties::Preserve => oxc_formatter_json::QuoteProps::Preserve,
-      crate::configuration::QuoteProperties::Consistent => oxc_formatter_json::QuoteProps::Consistent,
+    options.quote_properties = match quote_properties {
+      crate::configuration::QuoteProperties::AsNeeded => oxc_formatter_json::QuoteProperties::AsNeeded,
+      crate::configuration::QuoteProperties::Preserve => oxc_formatter_json::QuoteProperties::Preserve,
+      crate::configuration::QuoteProperties::Consistent => oxc_formatter_json::QuoteProperties::Consistent,
     };
   }
 
@@ -318,8 +314,11 @@ pub fn build_css_options(config: &Configuration, variant: CssVariant) -> CssForm
   };
   options.apply_core(build_core_options(config));
 
-  if let Some(single_quote) = is_single_quote(config) {
-    options.single_quote = single_quote.into();
+  if let Some(quote_style) = config.quote_style {
+    options.quote_style = match quote_style {
+      crate::configuration::QuoteStyle::Single => oxc_formatter_css::QuoteStyle::Single,
+      crate::configuration::QuoteStyle::Double => oxc_formatter_css::QuoteStyle::Double,
+    };
   }
 
   // "all" and "es5" are indistinguishable for CSS, where this only applies to SCSS maps
@@ -358,8 +357,11 @@ pub fn build_yaml_options(config: &Configuration) -> YamlFormatOptions {
     };
   }
 
-  if let Some(single_quote) = is_single_quote(config) {
-    options.single_quote = single_quote.into();
+  if let Some(quote_style) = config.quote_style {
+    options.quote_style = match quote_style {
+      crate::configuration::QuoteStyle::Single => oxc_formatter_yaml::QuoteStyle::Single,
+      crate::configuration::QuoteStyle::Double => oxc_formatter_yaml::QuoteStyle::Double,
+    };
   }
 
   if let Some(bracket_spacing) = config.bracket_spacing {
@@ -391,8 +393,11 @@ pub fn build_markdown_options(config: &Configuration) -> MarkdownFormatOptions {
     };
   }
 
-  if let Some(single_quote) = is_single_quote(config) {
-    options.single_quote = single_quote.into();
+  if let Some(quote_style) = config.quote_style {
+    options.quote_style = match quote_style {
+      crate::configuration::QuoteStyle::Single => oxc_formatter_markdown::QuoteStyle::Single,
+      crate::configuration::QuoteStyle::Double => oxc_formatter_markdown::QuoteStyle::Double,
+    };
   }
 
   options
@@ -433,19 +438,24 @@ pub fn build_html_options(config: &Configuration, variant: HtmlishVariant) -> Ht
   if let Some(value) = config.bracket_same_line {
     options.bracket_same_line = value;
   }
-  if let Some(value) = config.attribute_position {
-    options.single_attribute_per_line = matches!(value, crate::configuration::AttributePosition::Multiline);
+  if let Some(value) = config.single_attribute_per_line {
+    options.single_attribute_per_line = value;
   }
   if let Some(value) = config.vue_indent_script_and_style {
     options.vue_indent_script_and_style = value;
   }
+  if let Some(ref astro) = config.astro {
+    if let Some(compress_html) = astro.compress_html {
+      options.astro_compress_html = match compress_html {
+        crate::configuration::AstroCompressHtml::Jsx => AstroCompressHtml::Jsx,
+        crate::configuration::AstroCompressHtml::Html => AstroCompressHtml::Html,
+        crate::configuration::AstroCompressHtml::None => AstroCompressHtml::None,
+      };
+    }
+    options.astro_allow_shorthand = astro.allow_shorthand;
+    options.astro_skip_frontmatter = astro.skip_frontmatter;
+  }
   options
-}
-
-fn is_single_quote(config: &Configuration) -> Option<bool> {
-  config
-    .quote_style
-    .map(|quote_style| quote_style == crate::configuration::QuoteStyle::Single)
 }
 
 #[cfg(test)]
@@ -487,9 +497,14 @@ mod test {
       for object in objects {
         for (name, nested) in object["properties"].as_object().into_iter().flatten() {
           if let Some(default) = nested.get("default") {
+            let baseline = if property.get("oneOf").is_some() {
+              effective_options(json!({ key: true }))
+            } else {
+              default_options.clone()
+            };
             assert_eq!(
               effective_options(json!({ key: { name: default } })),
-              effective_options(json!({ key: true })),
+              baseline,
               "default of {key}.{name}"
             );
           }
@@ -529,6 +544,7 @@ mod test {
       Language::Toml,
       Language::Html,
       Language::Vue,
+      Language::Astro,
     ]
     .map(|language| (language, config.is_language_enabled(language)));
     let plugin_options = (

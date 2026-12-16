@@ -17,6 +17,7 @@ The plugin formats the languages that Oxc's formatter (oxfmt) formats natively i
 - TOML
 - HTML and XHTML (including Angular templates named `*.component.html`)
 - Vue
+- Astro
 
 Code embedded in these is formatted too (ex. CSS or GraphQL in a JS template literal, YAML front matter in CSS, or code blocks in Markdown).
 
@@ -68,7 +69,7 @@ Every language is formatted by default. To have the plugin leave the files of a 
 }
 ```
 
-The languages are `javascript`, `typescript`, `json`, `jsonc`, `json5`, `graphql`, `css`, `scss`, `less`, `yaml`, `markdown`, `toml`, `html`, and `vue`. JSX is part of `javascript`, TSX is part of `typescript`, and Angular templates are part of `html`.
+The languages are `javascript`, `typescript`, `json`, `jsonc`, `json5`, `graphql`, `css`, `scss`, `less`, `yaml`, `markdown`, `toml`, `html`, `vue`, and `astro`. JSX is part of `javascript`, TSX is part of `typescript`, and Angular templates are part of `html`.
 
 A disabled language's files are no longer matched by this plugin, so dprint formats them with the next plugin that matches them, if any. This only decides which files are formatted: code embedded in a file of an enabled language is still formatted (ex. CSS in a JS template literal when `css.enabled` is `false`).
 

@@ -1,0 +1,12 @@
+-- Page.astro --
+~~ astro.enabled: false ~~
+== disabled Astro ==
+---
+const a=1
+---
+<p>{a+1}</p>
+[expect]
+---
+const a=1
+---
+<p>{a+1}</p>

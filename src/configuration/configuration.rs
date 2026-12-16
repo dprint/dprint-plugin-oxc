@@ -78,21 +78,22 @@ generate_str_to_from![TrailingCommas, [All, "all"], [Es5, "es5"], [None, "none"]
 
 #[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum AttributePosition {
-  Auto,
-  Multiline,
+pub enum ObjectWrap {
+  Preserve,
+  Collapse,
 }
 
-generate_str_to_from![AttributePosition, [Auto, "auto"], [Multiline, "multiline"]];
+generate_str_to_from![ObjectWrap, [Preserve, "preserve"], [Collapse, "collapse"]];
 
 #[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Expand {
-  Auto,
-  Never,
+pub enum AstroCompressHtml {
+  Jsx,
+  Html,
+  None,
 }
 
-generate_str_to_from![Expand, [Auto, "auto"], [Never, "never"]];
+generate_str_to_from![AstroCompressHtml, [Jsx, "jsx"], [Html, "html"], [None, "none"]];
 
 #[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -303,6 +304,16 @@ pub struct JsdocOptions {
   pub keep_unparsable_example_indent: bool,
 }
 
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AstroOptions {
+  #[serde(rename = "compressHTML")]
+  pub compress_html: Option<AstroCompressHtml>,
+  pub allow_shorthand: Option<bool>,
+  #[serde(default)]
+  pub skip_frontmatter: bool,
+}
+
 const fn default_true() -> bool {
   true
 }
@@ -322,10 +333,9 @@ pub struct Configuration {
   pub trailing_commas: Option<TrailingCommas>,
   pub bracket_spacing: Option<bool>,
   pub bracket_same_line: Option<bool>,
-  pub attribute_position: Option<AttributePosition>,
-  pub expand: Option<Expand>,
+  pub single_attribute_per_line: Option<bool>,
+  pub object_wrap: Option<ObjectWrap>,
   pub operator_position: Option<OperatorPosition>,
-  pub experimental_ternaries: Option<bool>,
   pub html_whitespace_sensitivity: Option<HtmlWhitespaceSensitivity>,
   pub html_whitespace_sensitivity_ignore: Option<bool>,
   pub prose_wrap: Option<ProseWrap>,
@@ -351,6 +361,8 @@ pub struct Configuration {
   pub html_enabled: Option<bool>,
   pub vue_enabled: Option<bool>,
   pub vue_indent_script_and_style: Option<bool>,
+  pub astro_enabled: Option<bool>,
+  pub astro: Option<AstroOptions>,
 }
 
 impl Configuration {
@@ -372,6 +384,7 @@ impl Configuration {
       Language::Toml => self.toml_enabled,
       Language::Html => self.html_enabled,
       Language::Vue => self.vue_enabled,
+      Language::Astro => self.astro_enabled,
     };
     enabled != Some(false)
   }
@@ -394,4 +407,5 @@ pub enum Language {
   Toml,
   Html,
   Vue,
+  Astro,
 }

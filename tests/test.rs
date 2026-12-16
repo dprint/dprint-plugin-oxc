@@ -59,6 +59,7 @@ fn should_fail_on_parse_error_other_languages() {
     ("file.less", "a { b: { }"),
     ("file.html", "<div"),
     ("file.vue", "<template"),
+    ("file.astro", "<div"),
     ("file.toml", "a = = 1"),
     ("file.yaml", "a: [1, 2"),
     (".prettierrc", "a: [1, 2"),
@@ -98,6 +99,7 @@ fn should_not_format_disabled_languages() {
     "markdown.enabled": false,
     "html.enabled": false,
     "vue.enabled": false,
+    "astro.enabled": false,
     "typescript.enabled": false,
     "jsonc.enabled": false,
     "css.enabled": true,
@@ -106,6 +108,7 @@ fn should_not_format_disabled_languages() {
   for (file_name, text) in [
     ("file.html", "<div>  text </div>"),
     ("file.vue", "<template>  text </template>"),
+    ("file.astro", "---\nconst a=1\n---\n<div>  text </div>"),
     ("file.md", "#   Title\n"),
     ("contents.lr", "#   Title\n"),
     ("app.component.html", "<div>  text </div>"),
@@ -138,6 +141,7 @@ fn should_format_whitespace_only_file_as_empty() {
     "file.toml",
     "file.html",
     "file.vue",
+    "file.astro",
     "file.graphql",
   ] {
     let path = PathBuf::from(file_name);
@@ -165,6 +169,11 @@ fn should_use_line_ending() {
       "file.vue",
       "<template><div /></template>",
       "<template><div /></template>\r\n",
+    ),
+    (
+      "file.astro",
+      "---\nconst a=1\n---\n<p>{a}</p>",
+      "---\r\nconst a = 1;\r\n---\r\n\r\n<p>{a}</p>\r\n",
     ),
     ("file.graphql", "{a}", "{\r\n  a\r\n}\r\n"),
   ] {
@@ -240,6 +249,14 @@ fn should_have_diagnostics_for_invalid_config() {
     ),
     (serde_json::json!({ "markdown.enabled": "no" }), "markdown.enabled"),
     (serde_json::json!({ "html.enabled": "no" }), "html.enabled"),
+    (serde_json::json!({ "astro.enabled": "no" }), "astro.enabled"),
+    (serde_json::json!({ "astro": true }), "astro"),
+    (
+      serde_json::json!({ "astro": { "compressHTML": "xml" } }),
+      "astro.compressHTML",
+    ),
+    (serde_json::json!({ "astro": { "unknown": true } }), "astro.unknown"),
+    (serde_json::json!({ "objectWrap": "never" }), "objectWrap"),
     (
       serde_json::json!({ "embeddedLanguageFormatting": "on" }),
       "embeddedLanguageFormatting",

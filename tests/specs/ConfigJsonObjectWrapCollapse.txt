@@ -1,5 +1,5 @@
 -- file.json --
-~~ expand: never ~~
+~~ objectWrap: collapse ~~
 == should collapse objects ==
 {
   "a": 1, "b": { 

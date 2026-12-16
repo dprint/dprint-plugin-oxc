@@ -4,7 +4,7 @@
   "type": "object",
   "x-plugin": {
     "displayName": "oxc",
-    "description": "Oxc (JS/TS/JSON/CSS/SCSS/Less/GraphQL/YAML/Markdown/TOML/HTML/Vue) wrapper plugin.",
+    "description": "Oxc (JS/TS/JSON/CSS/SCSS/Less/GraphQL/YAML/Markdown/TOML/HTML/Vue/Astro) wrapper plugin.",
     "keywords": [
       "oxc",
       "oxfmt",
@@ -20,7 +20,8 @@
       "markdown",
       "toml",
       "html",
-      "vue"
+      "vue",
+      "astro"
     ],
     "configKey": "oxc",
     "fileExtensions": [
@@ -48,7 +49,8 @@
       "toml",
       "html",
       "htm",
-      "vue"
+      "vue",
+      "astro"
     ],
     "configExcludes": [
       "**/node_modules",
@@ -103,21 +105,21 @@
     "title": "Line breaks and spaces",
     "description": "How code that doesn't fit within the line width is split up, and the spaces within braces.",
     "properties": [
-      "expand",
+      "objectWrap",
       "operatorPosition",
-      "experimentalTernaries",
       "bracketSpacing",
       "proseWrap"
     ]
   }, {
-    "title": "HTML, Vue, and JSX",
-    "description": "The formatting of HTML, Vue, and JSX elements and their attributes.",
+    "title": "HTML, Vue, Astro, and JSX",
+    "description": "The formatting of HTML, Vue, Astro, and JSX elements and their attributes.",
     "properties": [
       "bracketSameLine",
-      "attributePosition",
+      "singleAttributePerLine",
       "htmlWhitespaceSensitivity",
       "htmlWhitespaceSensitivityIgnore",
-      "vueIndentScriptAndStyle"
+      "vueIndentScriptAndStyle",
+      "astro"
     ]
   }, {
     "title": "Sorting",
@@ -154,6 +156,7 @@
       "markdown.enabled",
       "html.enabled",
       "vue.enabled",
+      "astro.enabled",
       "toml.enabled"
     ]
   }],
@@ -250,7 +253,7 @@
       }
     },
     "jsxQuoteStyle": {
-      "description": "The type of quote used in JSX attributes.",
+      "description": "The type of quote used in JSX attributes and Astro templates under `astro.compressHTML: \"jsx\"`.",
       "type": "string",
       "default": "double",
       "oneOf": [{
@@ -341,7 +344,7 @@
       }
     },
     "bracketSameLine": {
-      "description": "Place the last angle bracket in HTML, Vue, and JSX tags on the same line as the last attribute.",
+      "description": "Place the last angle bracket in HTML, Vue, Astro, and JSX tags on the same line as the last attribute.",
       "default": false,
       "type": "boolean",
       "x-example": {
@@ -352,17 +355,10 @@
         ]
       }
     },
-    "attributePosition": {
-      "description": "How HTML, Vue, and JSX/TSX attributes are positioned.",
-      "type": "string",
-      "default": "auto",
-      "oneOf": [{
-        "const": "auto",
-        "description": "Attributes are automatically positioned."
-      }, {
-        "const": "multiline",
-        "description": "Each attribute is placed on its own line."
-      }],
+    "singleAttributePerLine": {
+      "description": "Enforce a single attribute per line in HTML, Vue, Astro, and JSX/TSX.",
+      "type": "boolean",
+      "default": false,
       "x-example": {
         "extension": "tsx",
         "input": [
@@ -370,16 +366,16 @@
         ]
       }
     },
-    "expand": {
-      "description": "Whether to expand object and array literals to multiple lines. Applies to JS/TS and JSON.",
+    "objectWrap": {
+      "description": "How to wrap object literals when properties could fit on a single line. Applies to JS/TS and JSON.",
       "type": "string",
-      "default": "auto",
+      "default": "preserve",
       "oneOf": [{
-        "const": "auto",
-        "description": "Objects are expanded when the first property has a leading newline. Arrays are always collapsed unless they contain a newline."
+        "const": "preserve",
+        "description": "Keep objects multi-line when there is a newline right after `{` in the source."
       }, {
-        "const": "never",
-        "description": "Objects and arrays are never expanded, if they are shorter than the line width."
+        "const": "collapse",
+        "description": "Collapse objects onto a single line when they fit within the line width."
       }],
       "x-example": {
         "input": [
@@ -408,13 +404,8 @@
         ]
       }
     },
-    "experimentalTernaries": {
-      "description": "[EXPERIMENTAL - NOT FULLY SUPPORTED] Try Prettier's new ternary formatting before it becomes the default behavior.",
-      "type": "boolean",
-      "default": false
-    },
     "htmlWhitespaceSensitivityIgnore": {
-      "description": "Whether HTML, Vue, and HTML-in-JS templates always use hard line breaks for wrapping. Used when `htmlWhitespaceSensitivity` is unset.",
+      "description": "Whether HTML, Vue, Astro, and HTML-in-JS templates always use hard line breaks for wrapping. Used when `htmlWhitespaceSensitivity` is unset.",
       "type": "boolean",
       "default": false,
       "x-example": {
@@ -540,13 +531,49 @@
       "type": "boolean",
       "default": false
     },
+    "astro.enabled": {
+      "description": "Whether to format Astro files.",
+      "type": "boolean",
+      "default": true
+    },
+    "astro": {
+      "description": "Options for Astro files.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "compressHTML": {
+          "description": "Tells the formatter which whitespace Astro's compiler collapses, and so how the template lays out.",
+          "type": "string",
+          "default": "jsx",
+          "oneOf": [{
+            "const": "jsx",
+            "description": "Whitespace runs containing a newline are dropped; same-line spaces are content."
+          }, {
+            "const": "html",
+            "description": "Browser HTML whitespace rules."
+          }, {
+            "const": "none",
+            "description": "No collapsing."
+          }]
+        },
+        "allowShorthand": {
+          "description": "Whether to normalize matching identifier attributes to shorthand (`{a}`) or explicit (`a={a}`) form. When unset, the form as written is kept.",
+          "type": "boolean"
+        },
+        "skipFrontmatter": {
+          "description": "Whether to skip formatting the frontmatter.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
     "html.enabled": {
       "description": "Whether to format HTML and XHTML files.",
       "type": "boolean",
       "default": true
     },
     "htmlWhitespaceSensitivity": {
-      "description": "Whitespace sensitivity in HTML, Vue, and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
+      "description": "Whitespace sensitivity in HTML, Vue, Astro (under `astro.compressHTML: \"html\"` or `\"none\"`), and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
       "type": "string",
       "default": "css",
       "oneOf": [{
