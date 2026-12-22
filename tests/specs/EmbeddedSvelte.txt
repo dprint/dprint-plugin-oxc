@@ -1,0 +1,14 @@
+-- file.md --
+!! svelte code block in markdown !!
+```svelte
+<script>let a=1</script>
+<p>{a+1}</p>
+```
+[expect]
+```svelte
+<script>
+  let a = 1;
+</script>
+
+<p>{a + 1}</p>
+```

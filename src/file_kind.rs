@@ -104,6 +104,7 @@ impl FileKind {
       Some("xhtml" | "xht") => HtmlishVariant::Xhtml,
       Some("vue") => HtmlishVariant::Vue,
       Some("astro") => HtmlishVariant::Astro,
+      Some("svelte") => HtmlishVariant::Svelte,
       _ => return None,
     };
     Some(FileKind::Html(variant))
@@ -127,6 +128,7 @@ impl FileKind {
       FileKind::Toml => Language::Toml,
       FileKind::Html(HtmlishVariant::Vue) => Language::Vue,
       FileKind::Html(HtmlishVariant::Astro) => Language::Astro,
+      FileKind::Html(HtmlishVariant::Svelte) => Language::Svelte,
       FileKind::Html(_) => Language::Html,
     }
   }
@@ -143,6 +145,7 @@ pub fn file_extensions(config: &Configuration) -> Vec<String> {
       (Language::Toml, &["toml"]),
       (Language::Vue, &["vue"]),
       (Language::Astro, &["astro"]),
+      (Language::Svelte, &["svelte"]),
       (Language::Html, &["html", "hta", "htm", "inc", "xhtml", "xht"]),
       (Language::Json, &["importmap"]),
       (Language::Json, JSON_EXTENSIONS),
@@ -401,6 +404,7 @@ mod test {
     assert_eq!(kind("README"), None);
     assert_eq!(kind("App.vue"), Some(FileKind::Html(HtmlishVariant::Vue)));
     assert_eq!(kind("Page.astro"), Some(FileKind::Html(HtmlishVariant::Astro)));
+    assert_eq!(kind("App.svelte"), Some(FileKind::Html(HtmlishVariant::Svelte)));
     assert_eq!(kind("file.txt"), None);
   }
 
@@ -477,7 +481,7 @@ mod test {
     };
     let all_paths = paths(&Configuration::default());
     type DisableFn = fn(&mut Configuration);
-    let disable_fns: [(Language, DisableFn); 15] = [
+    let disable_fns: [(Language, DisableFn); 16] = [
       (Language::JavaScript, |config| config.javascript_enabled = Some(false)),
       (Language::TypeScript, |config| config.typescript_enabled = Some(false)),
       (Language::Json, |config| config.json_enabled = Some(false)),
@@ -493,6 +497,7 @@ mod test {
       (Language::Html, |config| config.html_enabled = Some(false)),
       (Language::Vue, |config| config.vue_enabled = Some(false)),
       (Language::Astro, |config| config.astro_enabled = Some(false)),
+      (Language::Svelte, |config| config.svelte_enabled = Some(false)),
     ];
     for (disabled, disable) in disable_fns {
       let mut config = Configuration::default();

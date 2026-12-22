@@ -1,0 +1,16 @@
+-- App.svelte --
+~~ {"svelte": {"sortOrder": "markup-scripts-styles-options", "allowShorthand": false, "indentScriptAndStyle": false}} ~~
+== svelte options ==
+<script>let value=1;</script><input {value} bind:value/><style>.a{color:red}</style>
+[expect]
+<input value={value} bind:value={value} />
+
+<script>
+let value = 1;
+</script>
+
+<style>
+.a {
+  color: red;
+}
+</style>

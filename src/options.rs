@@ -27,6 +27,8 @@ use oxc_formatter_graphql::GraphqlFormatOptions;
 use oxc_formatter_htmlish::AstroCompressHtml;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
+use oxc_formatter_htmlish::SvelteSection;
+use oxc_formatter_htmlish::SvelteSortOrder;
 use oxc_formatter_htmlish::WhitespaceSensitivity;
 use oxc_formatter_json::JsonFormatOptions;
 use oxc_formatter_json::JsonVariant;
@@ -444,6 +446,9 @@ pub fn build_html_options(config: &Configuration, variant: HtmlishVariant) -> Ht
   if let Some(value) = config.vue_indent_script_and_style {
     options.vue_indent_script_and_style = value;
   }
+  if let Some(quote_style) = config.jsx_quote_style {
+    options.jsx_single_quote = quote_style == crate::configuration::QuoteStyle::Single;
+  }
   if let Some(ref astro) = config.astro {
     if let Some(compress_html) = astro.compress_html {
       options.astro_compress_html = match compress_html {
@@ -455,7 +460,55 @@ pub fn build_html_options(config: &Configuration, variant: HtmlishVariant) -> Ht
     options.astro_allow_shorthand = astro.allow_shorthand;
     options.astro_skip_frontmatter = astro.skip_frontmatter;
   }
+  if let Some(ref svelte) = config.svelte {
+    if let Some(sort_order) = svelte.sort_order {
+      options.svelte_sort_order = build_svelte_sort_order(sort_order);
+    }
+    // `None` and `Some(true)` both mean `true` in `oxc_formatter_htmlish`
+    if svelte.allow_shorthand == Some(false) {
+      options.svelte_allow_shorthand = Some(false);
+    }
+    if svelte.indent_script_and_style == Some(false) {
+      options.svelte_indent_script_and_style = Some(false);
+    }
+  }
   options
+}
+
+fn build_svelte_sort_order(sort_order: crate::configuration::SvelteSortOrder) -> SvelteSortOrder {
+  use crate::configuration::SvelteSortOrder as ConfigOrder;
+  use SvelteSection::Markup;
+  use SvelteSection::Options;
+  use SvelteSection::Scripts;
+  use SvelteSection::Styles;
+
+  match sort_order {
+    ConfigOrder::OptionsScriptsMarkupStyles => SvelteSortOrder::Sections([Options, Scripts, Markup, Styles]),
+    ConfigOrder::OptionsScriptsStylesMarkup => SvelteSortOrder::Sections([Options, Scripts, Styles, Markup]),
+    ConfigOrder::OptionsMarkupStylesScripts => SvelteSortOrder::Sections([Options, Markup, Styles, Scripts]),
+    ConfigOrder::OptionsMarkupScriptsStyles => SvelteSortOrder::Sections([Options, Markup, Scripts, Styles]),
+    ConfigOrder::OptionsStylesMarkupScripts => SvelteSortOrder::Sections([Options, Styles, Markup, Scripts]),
+    ConfigOrder::OptionsStylesScriptsMarkup => SvelteSortOrder::Sections([Options, Styles, Scripts, Markup]),
+    ConfigOrder::ScriptsOptionsMarkupStyles => SvelteSortOrder::Sections([Scripts, Options, Markup, Styles]),
+    ConfigOrder::ScriptsOptionsStylesMarkup => SvelteSortOrder::Sections([Scripts, Options, Styles, Markup]),
+    ConfigOrder::MarkupOptionsStylesScripts => SvelteSortOrder::Sections([Markup, Options, Styles, Scripts]),
+    ConfigOrder::MarkupOptionsScriptsStyles => SvelteSortOrder::Sections([Markup, Options, Scripts, Styles]),
+    ConfigOrder::StylesOptionsMarkupScripts => SvelteSortOrder::Sections([Styles, Options, Markup, Scripts]),
+    ConfigOrder::StylesOptionsScriptsMarkup => SvelteSortOrder::Sections([Styles, Options, Scripts, Markup]),
+    ConfigOrder::ScriptsMarkupOptionsStyles => SvelteSortOrder::Sections([Scripts, Markup, Options, Styles]),
+    ConfigOrder::ScriptsStylesOptionsMarkup => SvelteSortOrder::Sections([Scripts, Styles, Options, Markup]),
+    ConfigOrder::MarkupStylesOptionsScripts => SvelteSortOrder::Sections([Markup, Styles, Options, Scripts]),
+    ConfigOrder::MarkupScriptsOptionsStyles => SvelteSortOrder::Sections([Markup, Scripts, Options, Styles]),
+    ConfigOrder::StylesMarkupOptionsScripts => SvelteSortOrder::Sections([Styles, Markup, Options, Scripts]),
+    ConfigOrder::StylesScriptsOptionsMarkup => SvelteSortOrder::Sections([Styles, Scripts, Options, Markup]),
+    ConfigOrder::ScriptsMarkupStylesOptions => SvelteSortOrder::Sections([Scripts, Markup, Styles, Options]),
+    ConfigOrder::ScriptsStylesMarkupOptions => SvelteSortOrder::Sections([Scripts, Styles, Markup, Options]),
+    ConfigOrder::MarkupStylesScriptsOptions => SvelteSortOrder::Sections([Markup, Styles, Scripts, Options]),
+    ConfigOrder::MarkupScriptsStylesOptions => SvelteSortOrder::Sections([Markup, Scripts, Styles, Options]),
+    ConfigOrder::StylesMarkupScriptsOptions => SvelteSortOrder::Sections([Styles, Markup, Scripts, Options]),
+    ConfigOrder::StylesScriptsMarkupOptions => SvelteSortOrder::Sections([Styles, Scripts, Markup, Options]),
+    ConfigOrder::None => SvelteSortOrder::None,
+  }
 }
 
 #[cfg(test)]
@@ -513,6 +566,21 @@ mod test {
     }
   }
 
+  #[test]
+  fn svelte_sort_order_variants_match_oxc_parser() {
+    let schema: serde_json::Value = serde_json::from_str(include_str!("../deployment/schema.json")).unwrap();
+    let values = schema["properties"]["svelte"]["properties"]["sortOrder"]["enum"]
+      .as_array()
+      .unwrap();
+    assert_eq!(values.len(), 25);
+    for value in values {
+      let text = value.as_str().unwrap();
+      let parsed: crate::configuration::SvelteSortOrder = text.parse().unwrap();
+      assert_eq!(parsed.to_string(), text);
+      assert_eq!(build_svelte_sort_order(parsed), SvelteSortOrder::parse(text).unwrap());
+    }
+  }
+
   /// Gets everything a configuration changes about formatting, the way `format_text` reads it.
   fn effective_options(config: serde_json::Value) -> String {
     let config: ConfigKeyMap = serde_json::from_value(config).unwrap();
@@ -545,6 +613,7 @@ mod test {
       Language::Html,
       Language::Vue,
       Language::Astro,
+      Language::Svelte,
     ]
     .map(|language| (language, config.is_language_enabled(language)));
     let plugin_options = (

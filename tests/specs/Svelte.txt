@@ -1,0 +1,52 @@
+-- App.svelte --
+== script template and style ==
+<style>.a{color:red}</style><main><h1>{title}</h1>{#if items.length>0}<ul>{#each items as item}<li>{item}</li>{/each}</ul>{/if}</main><script lang="ts">let title:string="hello";let items=[1,2,3];</script>
+[expect]
+<script lang="ts">
+  let title: string = "hello";
+  let items = [1, 2, 3];
+</script>
+
+<main>
+  <h1>{title}</h1>
+  {#if items.length > 0}
+    <ul>
+      {#each items as item}<li>{item}</li>{/each}
+    </ul>
+  {/if}
+</main>
+
+<style>
+  .a {
+    color: red;
+  }
+</style>
+
+== shorthand and directives ==
+<script>let value="a";</script><input value={value} bind:value={value}/>
+[expect]
+<script>
+  let value = "a";
+</script>
+
+<input {value} bind:value />
+
+== blocks snippet const and binding ==
+<script lang="ts">
+let value = $state("");
+</script>
+{#snippet row( a:string , b:number )}
+{@const label=a+b}
+<input bind:value={() => value, (v) => (value = v.trim())}/>
+<span>{label}</span>
+{/snippet}
+[expect]
+<script lang="ts">
+  let value = $state("");
+</script>
+
+{#snippet row(a: string, b: number)}
+  {@const label = a + b}
+  <input bind:value={() => value, (v) => (value = v.trim())} />
+  <span>{label}</span>
+{/snippet}

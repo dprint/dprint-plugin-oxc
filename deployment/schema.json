@@ -4,7 +4,7 @@
   "type": "object",
   "x-plugin": {
     "displayName": "oxc",
-    "description": "Oxc (JS/TS/JSON/CSS/SCSS/Less/GraphQL/YAML/Markdown/TOML/HTML/Vue/Astro) wrapper plugin.",
+    "description": "Oxc (JS/TS/JSON/CSS/SCSS/Less/GraphQL/YAML/Markdown/TOML/HTML/Vue/Astro/Svelte) wrapper plugin.",
     "keywords": [
       "oxc",
       "oxfmt",
@@ -21,7 +21,8 @@
       "toml",
       "html",
       "vue",
-      "astro"
+      "astro",
+      "svelte"
     ],
     "configKey": "oxc",
     "fileExtensions": [
@@ -50,7 +51,8 @@
       "html",
       "htm",
       "vue",
-      "astro"
+      "astro",
+      "svelte"
     ],
     "configExcludes": [
       "**/node_modules",
@@ -111,15 +113,16 @@
       "proseWrap"
     ]
   }, {
-    "title": "HTML, Vue, Astro, and JSX",
-    "description": "The formatting of HTML, Vue, Astro, and JSX elements and their attributes.",
+    "title": "HTML, Vue, Astro, Svelte, and JSX",
+    "description": "The formatting of HTML, Vue, Astro, Svelte, and JSX elements and their attributes.",
     "properties": [
       "bracketSameLine",
       "singleAttributePerLine",
       "htmlWhitespaceSensitivity",
       "htmlWhitespaceSensitivityIgnore",
       "vueIndentScriptAndStyle",
-      "astro"
+      "astro",
+      "svelte"
     ]
   }, {
     "title": "Sorting",
@@ -157,6 +160,7 @@
       "html.enabled",
       "vue.enabled",
       "astro.enabled",
+      "svelte.enabled",
       "toml.enabled"
     ]
   }],
@@ -344,7 +348,7 @@
       }
     },
     "bracketSameLine": {
-      "description": "Place the last angle bracket in HTML, Vue, Astro, and JSX tags on the same line as the last attribute.",
+      "description": "Place the last angle bracket in HTML, Vue, Astro, Svelte, and JSX tags on the same line as the last attribute.",
       "default": false,
       "type": "boolean",
       "x-example": {
@@ -356,7 +360,7 @@
       }
     },
     "singleAttributePerLine": {
-      "description": "Enforce a single attribute per line in HTML, Vue, Astro, and JSX/TSX.",
+      "description": "Enforce a single attribute per line in HTML, Vue, Astro, Svelte, and JSX/TSX.",
       "type": "boolean",
       "default": false,
       "x-example": {
@@ -405,7 +409,7 @@
       }
     },
     "htmlWhitespaceSensitivityIgnore": {
-      "description": "Whether HTML, Vue, Astro, and HTML-in-JS templates always use hard line breaks for wrapping. Used when `htmlWhitespaceSensitivity` is unset.",
+      "description": "Whether HTML, Vue, Astro, Svelte, and HTML-in-JS templates always use hard line breaks for wrapping. Used when `htmlWhitespaceSensitivity` is unset.",
       "type": "boolean",
       "default": false,
       "x-example": {
@@ -567,13 +571,67 @@
         }
       }
     },
+    "svelte.enabled": {
+      "description": "Whether to format Svelte files.",
+      "type": "boolean",
+      "default": true
+    },
+    "svelte": {
+      "description": "Options for Svelte files.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sortOrder": {
+          "description": "The order in which Svelte component sections are printed: `options`, `scripts`, `markup`, and `styles` joined with `-` in the desired order, or `none` to keep the original order.",
+          "type": "string",
+          "default": "options-scripts-markup-styles",
+          "enum": [
+            "options-scripts-markup-styles",
+            "options-scripts-styles-markup",
+            "options-markup-styles-scripts",
+            "options-markup-scripts-styles",
+            "options-styles-markup-scripts",
+            "options-styles-scripts-markup",
+            "scripts-options-markup-styles",
+            "scripts-options-styles-markup",
+            "markup-options-styles-scripts",
+            "markup-options-scripts-styles",
+            "styles-options-markup-scripts",
+            "styles-options-scripts-markup",
+            "scripts-markup-options-styles",
+            "scripts-styles-options-markup",
+            "markup-styles-options-scripts",
+            "markup-scripts-options-styles",
+            "styles-markup-options-scripts",
+            "styles-scripts-options-markup",
+            "scripts-markup-styles-options",
+            "scripts-styles-markup-options",
+            "markup-styles-scripts-options",
+            "markup-scripts-styles-options",
+            "styles-markup-scripts-options",
+            "styles-scripts-markup-options",
+            "none"
+          ]
+        },
+        "allowShorthand": {
+          "description": "Whether to allow attribute shorthand when the attribute name and expression are the same.",
+          "type": "boolean",
+          "default": true
+        },
+        "indentScriptAndStyle": {
+          "description": "Whether to indent code inside `<script>` and `<style>` tags in Svelte files.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "html.enabled": {
       "description": "Whether to format HTML and XHTML files.",
       "type": "boolean",
       "default": true
     },
     "htmlWhitespaceSensitivity": {
-      "description": "Whitespace sensitivity in HTML, Vue, Astro (under `astro.compressHTML: \"html\"` or `\"none\"`), and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
+      "description": "Whitespace sensitivity in HTML, Vue, Astro (under `astro.compressHTML: \"html\"` or `\"none\"`), Svelte, and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
       "type": "string",
       "default": "css",
       "oneOf": [{

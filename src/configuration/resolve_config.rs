@@ -11,6 +11,8 @@ use super::LineWrappingStyle;
 use super::SortImportsOptions;
 use super::SortOrder;
 use super::SortPackageJsonOptions;
+use super::SvelteOptions;
+use super::SvelteSortOrder;
 use super::TailwindcssOptions;
 use dprint_core::configuration::*;
 
@@ -108,6 +110,8 @@ pub fn resolve_config(
     vue_indent_script_and_style: get_nullable_value(&mut config, "vueIndentScriptAndStyle", &mut diagnostics),
     astro_enabled: get_nullable_value(&mut config, "astro.enabled", &mut diagnostics),
     astro: resolve_astro_options(&mut config, &mut diagnostics),
+    svelte_enabled: get_nullable_value(&mut config, "svelte.enabled", &mut diagnostics),
+    svelte: resolve_svelte_options(&mut config, &mut diagnostics),
     html_enabled: get_nullable_value(&mut config, "html.enabled", &mut diagnostics),
     html_whitespace_sensitivity: get_nullable_value(&mut config, "htmlWhitespaceSensitivity", &mut diagnostics),
     toml_enabled: get_nullable_value(&mut config, "toml.enabled", &mut diagnostics),
@@ -336,6 +340,34 @@ fn resolve_astro_options(
     _ => {
       diagnostics.push(ConfigurationDiagnostic {
         property_name: "astro".to_string(),
+        message: "expected an object".to_string(),
+      });
+      None
+    }
+  }
+}
+
+fn resolve_svelte_options(
+  config: &mut ConfigKeyMap,
+  diagnostics: &mut Vec<ConfigurationDiagnostic>,
+) -> Option<SvelteOptions> {
+  let value = config.shift_remove("svelte")?;
+  match value {
+    ConfigKeyValue::Null => None,
+    ConfigKeyValue::Object(mut obj) => {
+      let mut inner_diagnostics = Vec::new();
+      let options = SvelteOptions {
+        sort_order: get_nullable_value::<SvelteSortOrder>(&mut obj, "sortOrder", &mut inner_diagnostics),
+        allow_shorthand: get_nullable_value(&mut obj, "allowShorthand", &mut inner_diagnostics),
+        indent_script_and_style: get_nullable_value(&mut obj, "indentScriptAndStyle", &mut inner_diagnostics),
+      };
+      push_unknown_properties(obj, &mut inner_diagnostics);
+      diagnostics.extend(with_parent("svelte", inner_diagnostics));
+      Some(options)
+    }
+    _ => {
+      diagnostics.push(ConfigurationDiagnostic {
+        property_name: "svelte".to_string(),
         message: "expected an object".to_string(),
       });
       None
