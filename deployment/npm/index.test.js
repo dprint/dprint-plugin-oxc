@@ -20,6 +20,7 @@ for (
     ["file.yaml", "a:   1", "a: 1\n"],
     ["file.toml", "a=1", "a = 1\n"],
     ["Page.astro", "---\nconst a=1\n---\n<p>{a}</p>", "---\nconst a = 1;\n---\n\n<p>{a}</p>\n"],
+    ["App.svelte", "<script>let a=1</script><p>{a}</p>", "<script>\n  let a = 1;\n</script>\n\n<p>{a}</p>\n"],
     ["file.ts", "const a = css`a{b:c}`;", "const a = css`\n  a {\n    b: c;\n  }\n`;\n"],
   ]
 ) {

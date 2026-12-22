@@ -1,0 +1,8 @@
+-- Page.astro --
+~~ jsxQuoteStyle: single ~~
+== astro jsx quote style ==
+<div class="a"><pre title="hello">x</pre></div>
+[expect]
+<div class='a'>
+  <pre title='hello'>x</pre>
+</div>

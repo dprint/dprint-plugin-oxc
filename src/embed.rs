@@ -4,13 +4,16 @@ use oxc_allocator::Allocator;
 use oxc_formatter::CssInJsTemplate;
 use oxc_formatter::ExpressionLayout;
 use oxc_formatter::ExpressionRoot;
+use oxc_formatter::HostSequence;
 use oxc_formatter::HtmlInJsTemplate;
 use oxc_formatter::JsEmbeddedIn;
 use oxc_formatter::JsRoot;
 use oxc_formatter::JsxMarkup;
 use oxc_formatter::MarkdownInJsTemplate;
+use oxc_formatter::ParamsParens;
 use oxc_formatter::ProgramLayout;
 use oxc_formatter::ProgramSemicolons;
+use oxc_formatter::QuoteStyle;
 use oxc_formatter::SourceType;
 use oxc_formatter_core::DispatchRequest;
 use oxc_formatter_core::DispatchResponse;
@@ -33,9 +36,11 @@ use oxc_formatter_htmlish::CssInHtmlStyleAttribute;
 use oxc_formatter_htmlish::HtmlishEmbeddedIn;
 use oxc_formatter_htmlish::HtmlishFormatOptions;
 use oxc_formatter_htmlish::HtmlishVariant;
+use oxc_formatter_htmlish::JsAsModule;
 use oxc_formatter_htmlish::JsInAngularTemplate;
 use oxc_formatter_htmlish::JsInAstroExpression;
 use oxc_formatter_htmlish::JsInHtmlEventHandler;
+use oxc_formatter_htmlish::JsInSvelte;
 use oxc_formatter_htmlish::JsInVueTemplate;
 use oxc_formatter_json::JsonFormatOptions;
 use oxc_formatter_json::JsonVariant;
@@ -87,26 +92,19 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
   let options = EmbeddedOptions::new(config);
   into_dispatcher(move |session, request| {
     let text = request.text;
-    let (js_root, js_embedded_in) = js_root_of(&request);
     Ok(match request.language {
-      "javascript" => to_js_response(oxc_formatter::format_to_ir(
+      "javascript" => format_embedded_js(
         session,
-        text,
+        &request,
         SourceType::from_extension("js").expect("js is a supported source type"),
-        js_options(&options, js_root),
-        js_root,
-        js_embedded_in,
-        request.preformatted,
-      )),
-      "typescript" | "angular-ts" => to_js_response(oxc_formatter::format_to_ir(
+        &options,
+      ),
+      "typescript" | "angular-ts" => format_embedded_js(
         session,
-        text,
+        &request,
         SourceType::from_extension("ts").expect("ts is a supported source type"),
-        js_options(&options, js_root),
-        js_root,
-        js_embedded_in,
-        request.preformatted,
-      )),
+        &options,
+      ),
       "graphql" | "gql" => to_response(oxc_formatter_graphql::format_to_ir(session, text, options.graphql)),
       "css" | "postcss" | "scss" | "less" => {
         // css-in-js is always parsed as SCSS with `${}` placeholder markers
@@ -132,7 +130,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
           },
         ))
       }
-      "html" | "vue" | "angular-html" | "angular" | "astro" => {
+      "html" | "vue" | "angular-html" | "angular" | "astro" | "svelte" => {
         let embedded_in = if let Some(context) = request.parent_context_as::<HtmlInJsTemplate>() {
           // a JS template literal's HTML (`html` tag, Angular's `@Component` template)
           Some(HtmlishEmbeddedIn {
@@ -158,6 +156,7 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
               "vue" => HtmlishVariant::Vue,
               "angular-html" | "angular" => HtmlishVariant::Angular,
               "astro" => HtmlishVariant::Astro,
+              "svelte" => HtmlishVariant::Svelte,
               _ => HtmlishVariant::Html,
             },
             ..options.html.clone()
@@ -198,20 +197,38 @@ fn build_dispatcher(config: &Configuration) -> FormatDispatcher {
         ))
       }
       language => match SourceType::from_extension(language) {
-        Ok(source_type) => to_js_response(oxc_formatter::format_to_ir(
-          session,
-          text,
-          source_type,
-          js_options(&options, js_root),
-          js_root,
-          js_embedded_in,
-          request.preformatted,
-        )),
+        Ok(source_type) => format_embedded_js(session, &request, source_type, &options),
         Err(_) => DispatchResponse::PreserveOriginal,
       },
       // oxfmt formats other languages with Prettier or not at all
     })
   })
+}
+
+fn format_embedded_js<'a>(
+  session: &FormatSession<'a>,
+  request: &DispatchRequest<'a, '_>,
+  source_type: SourceType,
+  options: &EmbeddedOptions,
+) -> DispatchResponse<'a> {
+  // parse unambiguous JS/TS parts as ES modules when their host runs them as modules;
+  // explicit script extensions (`cjs`, `cts`) keep their reading
+  let source_type = source_type.with_module(
+    source_type.is_unambiguous()
+      && (request.parent_context_as::<JsAsModule>().is_some()
+        || request.parent_context_as::<JsInSvelte>().is_some()
+        || request.parent_context_as::<JsInAstroExpression>().is_some()),
+  );
+  let (js_root, js_embedded_in) = js_root_of(request);
+  to_js_response(oxc_formatter::format_to_ir(
+    session,
+    request.text,
+    source_type,
+    js_options(options, js_root),
+    js_root,
+    js_embedded_in,
+    request.preformatted,
+  ))
 }
 
 // ties the request text and response to the session arena
@@ -235,7 +252,9 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
     tailwind_classes: false,
     ends_at_double_brace: false,
     reads_as_statements: false,
-    in_parens: false,
+    sequence: HostSequence::Code,
+    in_jsx_braces: false,
+    regex_start_in_parens: false,
     host_suffix: 0,
   };
   if let Some(&part) = request.parent_context_as::<JsInVueTemplate>() {
@@ -253,27 +272,33 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
         in_parens,
       } => JsRoot::Expression(ExpressionRoot {
         tailwind_classes,
-        in_parens,
+        sequence: if in_parens {
+          HostSequence::InHostParens
+        } else {
+          HostSequence::Code
+        },
         ..expression(ExpressionLayout::Hug { literals: false })
       }),
       JsInVueTemplate::HandlerExpression => JsRoot::Expression(ExpressionRoot {
         reads_as_statements: true,
-        in_parens: true,
+        sequence: HostSequence::InHostParens,
         ..expression(ExpressionLayout::Hug { literals: false })
       }),
       JsInVueTemplate::ForSource => JsRoot::Expression(expression(ExpressionLayout::Group)),
       JsInVueTemplate::Handler => in_attribute(ProgramSemicolons::MarksStatements),
-      JsInVueTemplate::ForAlias => JsRoot::FunctionParams { parens_when_many: true },
+      JsInVueTemplate::ForAlias => JsRoot::FunctionParams {
+        parens: ParamsParens::WhenMany,
+      },
       JsInVueTemplate::SlotProps => JsRoot::FunctionParams {
-        parens_when_many: false,
+        parens: ParamsParens::Never,
       },
       JsInVueTemplate::ScriptGeneric => JsRoot::TypeParameters,
     };
-    let in_html_attribute = part != JsInVueTemplate::Interpolation;
+    let html_attribute_quote = (part != JsInVueTemplate::Interpolation).then_some(QuoteStyle::Double);
     return (
       root,
       JsEmbeddedIn {
-        in_html_attribute,
+        html_attribute_quote,
         inlines_code: true,
         ..JsEmbeddedIn::default()
       },
@@ -297,7 +322,7 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
       JsInAngularTemplate::BlockPiece => expression(ExpressionLayout::Bare),
     };
     let embedded_in = JsEmbeddedIn {
-      in_html_attribute: part.in_html_attribute(),
+      html_attribute_quote: part.in_html_attribute().then_some(QuoteStyle::Double),
       // Angular compiles its own reading of the code, so nothing is inlined
       inlines_code: false,
       template_expressions_only: true,
@@ -309,12 +334,11 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
   if let Some(&part) = request.parent_context_as::<JsInAstroExpression>() {
     let JsInAstroExpression {
       position,
-      markup_as_html,
       tailwind_classes,
+      hugs_tags,
     } = part;
     let embedded_in = JsEmbeddedIn {
       inlines_code: true,
-      markup_as_html,
       jsx_markup: Some(JsxMarkup {
         children: JsInAstroExpression::MARKUP_CHILDREN,
         reads_raw_text: JsInAstroExpression::READS_RAW_TEXT,
@@ -324,6 +348,7 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
       ..JsEmbeddedIn::default()
     };
     let layout = match position {
+      _ if hugs_tags => ExpressionLayout::Bare,
       AstroExpressionPosition::Child => ExpressionLayout::JsxContainer { child: true },
       AstroExpressionPosition::Attribute | AstroExpressionPosition::Prop => {
         ExpressionLayout::JsxContainer { child: false }
@@ -332,22 +357,85 @@ fn js_root_of(request: &DispatchRequest<'_, '_>) -> (JsRoot, JsEmbeddedIn) {
       AstroExpressionPosition::Markup => ExpressionLayout::Bare,
       AstroExpressionPosition::Empty => return (JsRoot::EmptyJsxContainer, embedded_in),
     };
-    let in_parens = position.reads_as_one_value();
+    let sequence = if position.reads_as_one_value() {
+      HostSequence::InHostParens
+    } else {
+      HostSequence::Code
+    };
     return (
       JsRoot::Expression(ExpressionRoot {
-        in_parens,
+        sequence,
+        in_jsx_braces: position != AstroExpressionPosition::Markup,
         tailwind_classes,
         ..expression(layout)
       }),
       embedded_in,
     );
   }
-  if request.parent_context_as::<JsInHtmlEventHandler>().is_some() {
+  if let Some(&part) = request.parent_context_as::<JsInSvelte>() {
+    let expression = |layout| ExpressionRoot {
+      in_jsx_braces: true,
+      ..expression(layout)
+    };
+    let root = match part {
+      JsInSvelte::Child { after_brace } => JsRoot::Expression(ExpressionRoot {
+        regex_start_in_parens: after_brace,
+        ..expression(ExpressionLayout::JsxContainer { child: true })
+      }),
+      JsInSvelte::HuggedChild { after_brace } => JsRoot::Expression(ExpressionRoot {
+        regex_start_in_parens: after_brace,
+        ..expression(ExpressionLayout::Bare)
+      }),
+      JsInSvelte::Head | JsInSvelte::Attribute { quoted: true } => {
+        JsRoot::Expression(expression(ExpressionLayout::Bare))
+      }
+      JsInSvelte::Attribute { quoted: false } => {
+        JsRoot::Expression(expression(ExpressionLayout::JsxContainer { child: false }))
+      }
+      JsInSvelte::Binding => JsRoot::Expression(ExpressionRoot {
+        sequence: HostSequence::Values,
+        ..expression(ExpressionLayout::JsxContainer { child: false })
+      }),
+      JsInSvelte::Debug => JsRoot::Expression(ExpressionRoot {
+        sequence: HostSequence::Values,
+        ..expression(ExpressionLayout::Group)
+      }),
+      JsInSvelte::Declaration => JsRoot::Program {
+        semicolons: ProgramSemicolons::LoneDeclarationOmitted,
+        layout: ProgramLayout::Bare,
+      },
+      JsInSvelte::Pattern => JsRoot::FunctionParams {
+        parens: ParamsParens::Never,
+      },
+      JsInSvelte::Parameters => JsRoot::FunctionParams {
+        parens: ParamsParens::Function,
+      },
+      JsInSvelte::TypeParameters | JsInSvelte::ScriptGenerics => JsRoot::TypeParameters,
+    };
+    let html_attribute_quote = matches!(
+      part,
+      JsInSvelte::Attribute { quoted: true } | JsInSvelte::ScriptGenerics
+    )
+    .then_some(QuoteStyle::Double);
+    return (
+      root,
+      JsEmbeddedIn {
+        html_attribute_quote,
+        inlines_code: false,
+        ..JsEmbeddedIn::default()
+      },
+    );
+  }
+  if let Some(handler) = request.parent_context_as::<JsInHtmlEventHandler>() {
     let root = in_attribute(ProgramSemicolons::LoneExpressionOmitted);
     return (
       root,
       JsEmbeddedIn {
-        in_html_attribute: true,
+        html_attribute_quote: Some(if handler.single_quoted {
+          QuoteStyle::Single
+        } else {
+          QuoteStyle::Double
+        }),
         ..JsEmbeddedIn::default()
       },
     );
@@ -513,6 +601,7 @@ mod test {
       "angular-html",
       "angular",
       "astro",
+      "svelte",
     ] {
       let text = match language {
         "graphql" | "gql" => "{ a }",
@@ -524,6 +613,7 @@ mod test {
         "vue" => "<template><p>{{ a }}</p></template>",
         "angular-html" | "angular" => "<p>{{ a }}</p>",
         "astro" => "---\nconst  a=1\n---\n<p>{a}</p>",
+        "svelte" => "<script>let  a=1</script>\n<p>{a}</p>",
         _ => "a  =  1",
       };
       let response = session.dispatch(DispatchRequest {

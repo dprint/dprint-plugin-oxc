@@ -60,6 +60,7 @@ fn should_fail_on_parse_error_other_languages() {
     ("file.html", "<div"),
     ("file.vue", "<template"),
     ("file.astro", "<div"),
+    ("file.svelte", "<div"),
     ("file.toml", "a = = 1"),
     ("file.yaml", "a: [1, 2"),
     (".prettierrc", "a: [1, 2"),
@@ -100,6 +101,7 @@ fn should_not_format_disabled_languages() {
     "html.enabled": false,
     "vue.enabled": false,
     "astro.enabled": false,
+    "svelte.enabled": false,
     "typescript.enabled": false,
     "jsonc.enabled": false,
     "css.enabled": true,
@@ -109,6 +111,7 @@ fn should_not_format_disabled_languages() {
     ("file.html", "<div>  text </div>"),
     ("file.vue", "<template>  text </template>"),
     ("file.astro", "---\nconst a=1\n---\n<div>  text </div>"),
+    ("file.svelte", "<script>let a=1</script><div>  text </div>"),
     ("file.md", "#   Title\n"),
     ("contents.lr", "#   Title\n"),
     ("app.component.html", "<div>  text </div>"),
@@ -142,6 +145,7 @@ fn should_format_whitespace_only_file_as_empty() {
     "file.html",
     "file.vue",
     "file.astro",
+    "file.svelte",
     "file.graphql",
   ] {
     let path = PathBuf::from(file_name);
@@ -174,6 +178,11 @@ fn should_use_line_ending() {
       "file.astro",
       "---\nconst a=1\n---\n<p>{a}</p>",
       "---\r\nconst a = 1;\r\n---\r\n\r\n<p>{a}</p>\r\n",
+    ),
+    (
+      "file.svelte",
+      "<script>let a=1</script><p>{a}</p>",
+      "<script>\r\n  let a = 1;\r\n</script>\r\n\r\n<p>{a}</p>\r\n",
     ),
     ("file.graphql", "{a}", "{\r\n  a\r\n}\r\n"),
   ] {
@@ -256,6 +265,13 @@ fn should_have_diagnostics_for_invalid_config() {
       "astro.compressHTML",
     ),
     (serde_json::json!({ "astro": { "unknown": true } }), "astro.unknown"),
+    (serde_json::json!({ "svelte.enabled": "no" }), "svelte.enabled"),
+    (serde_json::json!({ "svelte": true }), "svelte"),
+    (
+      serde_json::json!({ "svelte": { "sortOrder": "invalid" } }),
+      "svelte.sortOrder",
+    ),
+    (serde_json::json!({ "svelte": { "unknown": true } }), "svelte.unknown"),
     (serde_json::json!({ "objectWrap": "never" }), "objectWrap"),
     (
       serde_json::json!({ "embeddedLanguageFormatting": "on" }),

@@ -96,6 +96,65 @@ pub enum AstroCompressHtml {
 generate_str_to_from![AstroCompressHtml, [Jsx, "jsx"], [Html, "html"], [None, "none"]];
 
 #[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SvelteSortOrder {
+  OptionsScriptsMarkupStyles,
+  OptionsScriptsStylesMarkup,
+  OptionsMarkupStylesScripts,
+  OptionsMarkupScriptsStyles,
+  OptionsStylesMarkupScripts,
+  OptionsStylesScriptsMarkup,
+  ScriptsOptionsMarkupStyles,
+  ScriptsOptionsStylesMarkup,
+  MarkupOptionsStylesScripts,
+  MarkupOptionsScriptsStyles,
+  StylesOptionsMarkupScripts,
+  StylesOptionsScriptsMarkup,
+  ScriptsMarkupOptionsStyles,
+  ScriptsStylesOptionsMarkup,
+  MarkupStylesOptionsScripts,
+  MarkupScriptsOptionsStyles,
+  StylesMarkupOptionsScripts,
+  StylesScriptsOptionsMarkup,
+  ScriptsMarkupStylesOptions,
+  ScriptsStylesMarkupOptions,
+  MarkupStylesScriptsOptions,
+  MarkupScriptsStylesOptions,
+  StylesMarkupScriptsOptions,
+  StylesScriptsMarkupOptions,
+  None,
+}
+
+generate_str_to_from![
+  SvelteSortOrder,
+  [OptionsScriptsMarkupStyles, "options-scripts-markup-styles"],
+  [OptionsScriptsStylesMarkup, "options-scripts-styles-markup"],
+  [OptionsMarkupStylesScripts, "options-markup-styles-scripts"],
+  [OptionsMarkupScriptsStyles, "options-markup-scripts-styles"],
+  [OptionsStylesMarkupScripts, "options-styles-markup-scripts"],
+  [OptionsStylesScriptsMarkup, "options-styles-scripts-markup"],
+  [ScriptsOptionsMarkupStyles, "scripts-options-markup-styles"],
+  [ScriptsOptionsStylesMarkup, "scripts-options-styles-markup"],
+  [MarkupOptionsStylesScripts, "markup-options-styles-scripts"],
+  [MarkupOptionsScriptsStyles, "markup-options-scripts-styles"],
+  [StylesOptionsMarkupScripts, "styles-options-markup-scripts"],
+  [StylesOptionsScriptsMarkup, "styles-options-scripts-markup"],
+  [ScriptsMarkupOptionsStyles, "scripts-markup-options-styles"],
+  [ScriptsStylesOptionsMarkup, "scripts-styles-options-markup"],
+  [MarkupStylesOptionsScripts, "markup-styles-options-scripts"],
+  [MarkupScriptsOptionsStyles, "markup-scripts-options-styles"],
+  [StylesMarkupOptionsScripts, "styles-markup-options-scripts"],
+  [StylesScriptsOptionsMarkup, "styles-scripts-options-markup"],
+  [ScriptsMarkupStylesOptions, "scripts-markup-styles-options"],
+  [ScriptsStylesMarkupOptions, "scripts-styles-markup-options"],
+  [MarkupStylesScriptsOptions, "markup-styles-scripts-options"],
+  [MarkupScriptsStylesOptions, "markup-scripts-styles-options"],
+  [StylesMarkupScriptsOptions, "styles-markup-scripts-options"],
+  [StylesScriptsMarkupOptions, "styles-scripts-markup-options"],
+  [None, "none"]
+];
+
+#[derive(Clone, PartialEq, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum OperatorPosition {
   Start,
@@ -314,6 +373,14 @@ pub struct AstroOptions {
   pub skip_frontmatter: bool,
 }
 
+#[derive(Default, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SvelteOptions {
+  pub sort_order: Option<SvelteSortOrder>,
+  pub allow_shorthand: Option<bool>,
+  pub indent_script_and_style: Option<bool>,
+}
+
 const fn default_true() -> bool {
   true
 }
@@ -363,6 +430,8 @@ pub struct Configuration {
   pub vue_indent_script_and_style: Option<bool>,
   pub astro_enabled: Option<bool>,
   pub astro: Option<AstroOptions>,
+  pub svelte_enabled: Option<bool>,
+  pub svelte: Option<SvelteOptions>,
 }
 
 impl Configuration {
@@ -385,6 +454,7 @@ impl Configuration {
       Language::Html => self.html_enabled,
       Language::Vue => self.vue_enabled,
       Language::Astro => self.astro_enabled,
+      Language::Svelte => self.svelte_enabled,
     };
     enabled != Some(false)
   }
@@ -408,4 +478,5 @@ pub enum Language {
   Html,
   Vue,
   Astro,
+  Svelte,
 }

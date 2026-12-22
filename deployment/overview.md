@@ -10,6 +10,7 @@ Wrapper plugin that formats files via [Oxc](https://oxc.rs). It formats the lang
 - HTML and XHTML (including Angular templates named `*.component.html`)
 - Vue
 - Astro
+- Svelte
 
 Code embedded in these files is also formatted (ex. CSS or GraphQL in a JavaScript template literal, or code blocks in Markdown).
 
@@ -51,7 +52,7 @@ Every language is formatted by default. To have the plugin leave the files of a 
 }
 ```
 
-The languages are `javascript`, `typescript`, `json`, `jsonc`, `json5`, `graphql`, `css`, `scss`, `less`, `yaml`, `markdown`, `toml`, `html`, `vue`, and `astro`. JSX is part of `javascript`, TSX is part of `typescript`, and Angular templates are part of `html`.
+The languages are `javascript`, `typescript`, `json`, `jsonc`, `json5`, `graphql`, `css`, `scss`, `less`, `yaml`, `markdown`, `toml`, `html`, `vue`, `astro`, and `svelte`. JSX is part of `javascript`, TSX is part of `typescript`, and Angular templates are part of `html`.
 
 A disabled language's files are no longer matched by this plugin, so dprint formats them with the next plugin that matches them, if any. This only decides which files are formatted: code embedded in a file of an enabled language is still formatted (ex. CSS in a JavaScript template literal when `css.enabled` is `false`).
 
