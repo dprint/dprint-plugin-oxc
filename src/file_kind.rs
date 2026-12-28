@@ -278,6 +278,7 @@ const JSON_EXTENSIONS: &[&str] = &[
   "har",
   "ice",
   "JSON-tmLanguage",
+  "jsonld",
   "mcmeta",
   "sarif",
   "tact",
@@ -372,6 +373,7 @@ mod test {
     assert!(matches!(kind("shell.start.frag"), Some(FileKind::Js(_))));
     assert_eq!(kind("shader.frag"), None);
     assert_eq!(kind("data.json"), Some(FileKind::Json(JsonVariant::Json)));
+    assert_eq!(kind("context.jsonld"), Some(FileKind::Json(JsonVariant::Json)));
     assert_eq!(kind(".babelrc"), Some(FileKind::Json(JsonVariant::Json)));
     assert_eq!(kind("data.json.example"), Some(FileKind::Json(JsonVariant::Json)));
     assert_eq!(kind("tsconfig.jsonc"), Some(FileKind::Json(JsonVariant::Jsonc)));
