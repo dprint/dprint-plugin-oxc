@@ -631,7 +631,7 @@
       "default": true
     },
     "htmlWhitespaceSensitivity": {
-      "description": "Whitespace sensitivity in HTML, Vue, Astro (under `astro.compressHTML: \"html\"` or `\"none\"`), Svelte, and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
+      "description": "Whitespace sensitivity in HTML, Vue, Astro, Svelte, and HTML-in-JS templates. Takes precedence over `htmlWhitespaceSensitivityIgnore`.",
       "type": "string",
       "default": "css",
       "oneOf": [{
